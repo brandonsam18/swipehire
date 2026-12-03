@@ -37,6 +37,8 @@ import { COINS, STREAK_FREEZE, applicationCoins, daysToFreeze, titleName, wallet
 import { openShop, renderShop, setUpShop } from "./shop-view.js";
 import { applyPalette, setUpThemeToggle } from "./theme.js";
 import { followUpNudges, withFollowUp, withRemindersOff, withSnooze } from "./nudges.js";
+import { matchPosting, resumeSkills, stateCodeFrom } from "./resume.js";
+import { openResume, refreshResume, setUpResume } from "./resume-view.js";
 import { isTourOpen, startTour } from "./tour.js";
 import {
   hideSplash,
@@ -58,6 +60,7 @@ const STORAGE_KEYS = {
   playingAsGuest: "playingAsGuest",
   closedNoticesShown: "closedNoticesShown",
   tourSeen: "tourSeen",
+  sortMode: "sortMode",
 };
 // Lets the welcome screen fade out before the tour begins.
 const TOUR_START_DELAY_MS = 450;
@@ -98,6 +101,8 @@ const trophyDialog = document.getElementById("trophy-dialog");
 const shopDialog = document.getElementById("shop-dialog");
 const answersDialog = document.getElementById("answers-dialog");
 const detailsDialog = document.getElementById("details-dialog");
+const resumeDialog = document.getElementById("resume-dialog");
+const sortSelect = document.getElementById("sort-select");
 const playerBanner = document.getElementById("player-banner");
 const accountButton = document.getElementById("account-button");
 const accountDialog = document.getElementById("account-dialog");
@@ -133,6 +138,8 @@ let userKnown = false;
 let startupDone = false;
 let viewMode = loadJson(STORAGE_KEYS.viewMode, "discover") === "browse" ? "browse" : "discover";
 let statusFilter = "all";
+// "newest" or "best" (Best matches, from the player's resume).
+let sortMode = loadJson(STORAGE_KEYS.sortMode, "newest") === "best" ? "best" : "newest";
 // In the Applied tab: "all", or one stage id to show only applications at that stage.
 let stageFilter = "all";
 let visibleCount = PAGE_SIZE;
@@ -261,6 +268,8 @@ const SPONSORSHIP_TAGS = {
 
 function createTags(posting) {
   const tags = createElement("div", "tags");
+  const matchTag = createMatchTag(posting);
+  if (matchTag) tags.append(matchTag);
   const field = fieldById(posting.fieldId);
   tags.append(createTag(`${field.emoji} ${field.name}`, "tag-field"));
   const locationText =
@@ -537,10 +546,53 @@ function buildDeckCardContent(posting) {
   return content;
 }
 
+// ---------- Best matches ----------
+
+// Scores are worked out once per posting and reused until the resume changes.
+const matchCache = new Map();
+let matchSkills = null;
+
+function clearMatches() {
+  matchCache.clear();
+  matchSkills = null;
+}
+
+function currentSkills() {
+  matchSkills ??= resumeSkills(activity.resume);
+  return matchSkills;
+}
+
+/** How well a posting fits the player's resume ({ score, reasons }), or null with no resume. */
+function matchFor(posting) {
+  if (currentSkills().length === 0) return null;
+  if (!matchCache.has(posting.id)) {
+    matchCache.set(posting.id, matchPosting(posting, currentSkills(), stateCodeFrom(activity.answers.profile.location)));
+  }
+  return matchCache.get(posting.id);
+}
+
+// Best matches first (ties go to the newest), or the list as it is when sorting by newest.
+function sortPostings(postings) {
+  if (sortMode !== "best" || currentSkills().length === 0) return postings;
+  return [...postings].sort((a, b) => matchFor(b).score - matchFor(a).score || b.date_posted - a.date_posted);
+}
+
+function createMatchTag(posting) {
+  const match = matchFor(posting);
+  if (!match || match.score === 0) return null;
+  const reasons = match.reasons.length ? ` · ${match.reasons.join(", ")}` : "";
+  return createTag(`⭐ ${match.score}% match${reasons}`, "tag-match");
+}
+
+function renderSortControls() {
+  sortSelect.value = sortMode;
+  document.getElementById("sort-hint").hidden = !(sortMode === "best" && currentSkills().length === 0);
+}
+
 function renderDiscover() {
   undoButton.disabled = undoStack.length === 0;
   if (!postingsLoaded) return;
-  const deckPostings = allPostings.filter((posting) => matchesFilters(posting) && isUnseen(posting));
+  const deckPostings = sortPostings(allPostings.filter((posting) => matchesFilters(posting) && isUnseen(posting)));
   renderDeck(deck, deckPostings, buildDeckCardContent, handleSwipe);
   for (const button of deckButtons) button.disabled = deckPostings.length === 0;
 
@@ -802,7 +854,7 @@ function renderBrowse() {
   if (!postingsLoaded) return;
   renderPipeline();
   const source = statusFilter === "all" ? allPostings : trackedPostings();
-  const matching = source.filter((posting) => matchesFilters(posting) && matchesStatus(posting));
+  const matching = sortPostings(source.filter((posting) => matchesFilters(posting) && matchesStatus(posting)));
   const noun = matching.length === 1 ? "internship" : "internships";
   summary.textContent = `${matching.length.toLocaleString()} ${noun}`;
   postingList.replaceChildren(...matching.slice(0, visibleCount).map(createPostingItem));
@@ -815,6 +867,7 @@ function renderBrowse() {
 
 function render() {
   updateFilterCount();
+  renderSortControls();
   discoverView.hidden = viewMode !== "discover";
   browseView.hidden = viewMode !== "browse";
   for (const tab of modeTabs) tab.setAttribute("aria-selected", String(tab.dataset.mode === viewMode));
@@ -1034,6 +1087,8 @@ async function handleUserChanged(user) {
   progress = null;
   updateGame({ celebrate: false });
   refreshAnswers();
+  clearMatches();
+  refreshResume();
   renderAccountButton();
   if (startupDone) {
     resetAndRender();
@@ -1123,7 +1178,13 @@ const ARROW_DIRECTIONS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up"
 function handleKeyDown(event) {
   const direction = ARROW_DIRECTIONS[event.key];
   const dialogOpen =
-    trophyDialog.open || shopDialog.open || answersDialog.open || detailsDialog.open || accountDialog.open || isTourOpen();
+    trophyDialog.open ||
+    shopDialog.open ||
+    answersDialog.open ||
+    detailsDialog.open ||
+    resumeDialog.open ||
+    accountDialog.open ||
+    isTourOpen();
   if (!direction || viewMode !== "discover" || dialogOpen || isSplashOpen()) return;
   if (event.target.closest("input, select, textarea")) return;
   event.preventDefault();
@@ -1162,6 +1223,24 @@ document.getElementById("tour-button").addEventListener("click", runTour);
 document.getElementById("answers-button").addEventListener("click", () => openAnswers());
 setUpAnswers();
 setUpDetails({ changed: renderUpcoming });
+setUpResume({
+  changed: () => {
+    clearMatches();
+    resetAndRender();
+  },
+});
+document.getElementById("resume-button").addEventListener("click", openResume);
+document.getElementById("sort-hint-button").addEventListener("click", openResume);
+sortSelect.addEventListener("change", () => {
+  sortMode = sortSelect.value === "best" ? "best" : "newest";
+  saveJson(STORAGE_KEYS.sortMode, sortMode);
+  resetAndRender();
+});
+// A new location in Answers changes the location part of match scores.
+answersDialog.addEventListener("close", () => {
+  clearMatches();
+  render();
+});
 document.getElementById("edit-follow-up").addEventListener("click", () => {
   followUpAnswer(activity.answers);
   saveActivity();

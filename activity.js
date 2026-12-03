@@ -3,6 +3,7 @@
 // players keep it in their account, so it follows them to every device.
 import { loadCloudProgress, saveCloudProgress } from "./account.js";
 import { emptyAnswers, mergeAnswers } from "./answers.js";
+import { emptyResume } from "./resume.js";
 import { emptyWallet } from "./shop.js";
 
 const GUEST_STORAGE_KEYS = {
@@ -12,6 +13,7 @@ const GUEST_STORAGE_KEYS = {
   seen: "gameProgress",
   wallet: "wallet",
   answers: "savedAnswers",
+  resume: "resume",
 };
 // Waits for a pause in swiping so a burst of swipes becomes one save.
 const CLOUD_SAVE_DELAY_MS = 800;
@@ -32,6 +34,8 @@ export const activity = {
   seen: emptySeen(),
   wallet: emptyWallet(),
   answers: emptyAnswers(),
+  // The player's resume text and skill edits, for Best matches (see resume.js).
+  resume: emptyResume(),
 };
 
 let userId = null;
@@ -84,6 +88,7 @@ function replaceActivity(source) {
   activity.seen = source.seen ?? emptySeen();
   activity.wallet = { ...emptyWallet(), ...source.wallet };
   activity.answers = source.answers ?? emptyAnswers();
+  activity.resume = { ...emptyResume(), ...source.resume };
 }
 
 // The account's progress wins wherever both have an entry for the same posting.
@@ -105,6 +110,8 @@ function mergeActivity(account, guest) {
     freezesUsed: [...new Set([...accountWallet.freezesUsed, ...guestWallet.freezesUsed])],
   };
   merged.answers = account.answers ? mergeAnswers(account.answers, guest.answers) : guest.answers;
+  // The account's resume wins; a guest resume fills in only if the account has none.
+  merged.resume = account.resume?.text ? account.resume : guest.resume ?? account.resume;
   return merged;
 }
 
@@ -166,6 +173,7 @@ export async function flushCloudSave() {
       seen: activity.seen,
       wallet: activity.wallet,
       answers: activity.answers,
+      resume: activity.resume,
     });
     onSyncStatus("saved");
   } catch {
