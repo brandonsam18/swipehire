@@ -1,0 +1,101 @@
+// Numbers for the Stats tab, worked out from the player's applications.
+// "Heard back" means an application reached any stage after Applied: an online
+// assessment, an interview, an offer, or a rejection.
+import { weekKey } from "./weekly.js";
+
+export const WEEKS_SHOWN = 12;
+const DAY_MS = 86400000;
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const RESPONSE_STAGES = ["assessment", "interview", "offer", "rejected"];
+
+function reachedAny(application, stages) {
+  return stages.some((stage) => application.reached?.[stage]);
+}
+
+function percent(part, whole) {
+  return whole ? Math.round((part / whole) * 100) : 0;
+}
+
+// The Mondays of the last `count` weeks, oldest first, ending with this week.
+function recentWeeks(now, count) {
+  const weeks = [];
+  const thisMonday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  for (let back = count - 1; back >= 0; back--) {
+    weeks.push(new Date(thisMonday.getFullYear(), thisMonday.getMonth(), thisMonday.getDate() - back * 7));
+  }
+  return weeks;
+}
+
+/** Days from applying to the first reply, or null if there's no reply yet. */
+function daysToReply(application) {
+  const replies = RESPONSE_STAGES.map((stage) => application.reached?.[stage])
+    .filter(Boolean)
+    .map((time) => new Date(time).getTime());
+  if (replies.length === 0) return null;
+  return Math.max(0, (Math.min(...replies) - new Date(application.at).getTime()) / DAY_MS);
+}
+
+/**
+ * Everything the Stats tab shows.
+ * @param applications list of { at, fieldId, reached, events }
+ */
+export function computeStats(applications, now = new Date()) {
+  const total = applications.length;
+  const heardBack = applications.filter((application) => reachedAny(application, RESPONSE_STAGES));
+  const interviews = applications.filter((application) => reachedAny(application, ["interview", "offer"])).length;
+  const offers = applications.filter((application) => application.reached?.offer).length;
+
+  const perWeek = new Map();
+  for (const application of applications) {
+    const key = weekKey(new Date(application.at));
+    perWeek.set(key, (perWeek.get(key) ?? 0) + 1);
+  }
+  const weeks = recentWeeks(now, WEEKS_SHOWN).map((monday) => ({
+    weekKey: weekKey(monday),
+    monday,
+    count: perWeek.get(weekKey(monday)) ?? 0,
+  }));
+
+  // Each stage counts applications that got at least that far.
+  const pipeline = [
+    { id: "applied", name: "Applied", count: total },
+    { id: "assessment", name: "Online assessment or later", count: applications.filter((application) => reachedAny(application, ["assessment", "interview", "offer"])).length },
+    { id: "interview", name: "Interview or later", count: interviews },
+    { id: "offer", name: "Offer", count: offers },
+  ].map((stage) => ({ ...stage, percent: percent(stage.count, total) }));
+
+  const fieldTotals = new Map();
+  for (const application of applications) {
+    const fieldId = application.fieldId ?? "other";
+    const entry = fieldTotals.get(fieldId) ?? { fieldId, applied: 0, heardBack: 0 };
+    entry.applied += 1;
+    if (reachedAny(application, RESPONSE_STAGES)) entry.heardBack += 1;
+    fieldTotals.set(fieldId, entry);
+  }
+  const fields = [...fieldTotals.values()]
+    .map((entry) => ({ ...entry, percent: percent(entry.heardBack, entry.applied) }))
+    .sort((a, b) => b.applied - a.applied || b.percent - a.percent);
+
+  const dayCounts = new Array(7).fill(0);
+  for (const application of applications) dayCounts[new Date(application.at).getDay()] += 1;
+  const busiestDay = total ? WEEKDAYS[dayCounts.indexOf(Math.max(...dayCounts))] : null;
+
+  const replyDays = applications.map(daysToReply).filter((days) => days !== null);
+  const averageReplyDays = replyDays.length ? Math.round((replyDays.reduce((sum, days) => sum + days, 0) / replyDays.length) * 10) / 10 : null;
+
+  return {
+    total,
+    heardBack: heardBack.length,
+    responseRate: percent(heardBack.length, total),
+    interviews,
+    interviewRate: percent(interviews, total),
+    offers,
+    rejections: applications.filter((application) => application.reached?.rejected).length,
+    weeks,
+    pipeline,
+    fields,
+    busiestDay,
+    averageReplyDays,
+    followUps: applications.flatMap((application) => application.events ?? []).filter((event) => event.fromNudge).length,
+  };
+}

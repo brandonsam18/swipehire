@@ -2007,6 +2007,243 @@ kbd {
   gap: 8px;
 }
 
+/* Stats tab */
+
+.stats-view {
+  display: grid;
+  gap: 14px;
+}
+
+#stats-content {
+  display: grid;
+  gap: 14px;
+}
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.stat-tile {
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.stats-card .stat-tile {
+  background: var(--surface-muted);
+  border: 0;
+}
+
+.stat-tile-label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.stat-tile-value {
+  margin: 4px 0 0;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.stat-tile-note {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.stats-card {
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.stats-card-title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.stats-card-subtitle {
+  margin: 4px 0 12px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* Applications per week: columns of one color, capped at 24px wide, with a 4px
+   rounded top and a square base on one hairline baseline. */
+.week-chart {
+  position: relative;
+  margin-top: 8px;
+}
+
+.week-plot {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  align-items: end;
+  height: 160px;
+  border-bottom: 1px solid var(--border);
+}
+
+.week-column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.week-bar {
+  width: min(24px, 60%);
+  min-height: 0;
+  border-radius: 4px 4px 0 0;
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  transition: background-color 0.15s ease;
+}
+
+/* This week is the one in full color. */
+.week-column.current .week-bar {
+  background: var(--accent);
+}
+
+.week-column:hover .week-bar,
+.week-column:focus-visible .week-bar {
+  background: var(--accent-hover);
+}
+
+.week-value {
+  order: -1;
+  margin-bottom: 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.week-axis {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  margin-top: 6px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: -6px;
+  transform: translate(-50%, -100%);
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.chart-tooltip strong {
+  font-size: 0.95rem;
+}
+
+.stats-table-toggle {
+  margin-top: 12px;
+  font-size: 0.85rem;
+}
+
+.stats-table-toggle summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.stats-table {
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-table th,
+.stats-table td {
+  padding: 4px 14px 4px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+/* Meter lists: a name, a bar against its whole, and the figures, aligned in rows. */
+.meter-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.meter-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1.3fr) 2fr auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.meter-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.meter-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.meter-figure {
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* On phones the bar drops under the name. */
+@media (max-width: 520px) {
+  .meter-row {
+    grid-template-columns: 1fr auto;
+    row-gap: 6px;
+  }
+
+  .meter-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+.stats-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 16px;
+  text-align: center;
+}
+
 /* Weekly challenges and limited-time items */
 
 .weekly {

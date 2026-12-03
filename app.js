@@ -39,6 +39,8 @@ import { matchPosting, resumeSkills, stateCodeFrom } from "./resume.js";
 import { ROLES, roleIdsOf } from "./roles.js";
 import { openShop, renderShop, setUpShop } from "./shop-view.js";
 import { COINS, STREAK_FREEZE, applicationCoins, daysToFreeze, titleName, walletState } from "./shop.js";
+import { renderStats } from "./stats-view.js";
+import { computeStats } from "./stats.js";
 import { applyPalette, setUpThemeToggle } from "./theme.js";
 import { isTourOpen, startTour } from "./tour.js";
 import { WEEKLY_REWARD, timeLeft } from "./weekly.js";
@@ -138,7 +140,9 @@ const passedPostings = activity.passed;
 let currentUser = null;
 let userKnown = false;
 let startupDone = false;
-let viewMode = loadJson(STORAGE_KEYS.viewMode, "discover") === "browse" ? "browse" : "discover";
+const VIEW_MODES = ["discover", "browse", "stats"];
+const savedViewMode = loadJson(STORAGE_KEYS.viewMode, "discover");
+let viewMode = VIEW_MODES.includes(savedViewMode) ? savedViewMode : "discover";
 let statusFilter = "all";
 // "newest" or "best" (Best matches, from the player's resume).
 let sortMode = loadJson(STORAGE_KEYS.sortMode, "newest") === "best" ? "best" : "newest";
@@ -485,6 +489,7 @@ function renderHud() {
 
   renderQuests(progress.quests);
   renderWeekly(progress.weekly);
+  if (viewMode === "stats") renderCurrentStats();
   renderNudges();
   renderUpcoming();
   renderTrophies(progress.achievements);
@@ -585,6 +590,16 @@ function buildDeckCardContent(posting) {
 
   content.append(header, createElement("h2", "deck-card-title", posting.title), createTags(posting), footer);
   return content;
+}
+
+// ---------- Stats ----------
+
+function renderCurrentStats() {
+  if (!progress) return;
+  const applications = Object.entries(appliedPostings).map(([postingId, application]) =>
+    application.fieldId ? application : { ...application, fieldId: postingsById.get(postingId)?.fieldId },
+  );
+  renderStats(computeStats(applications), progress);
 }
 
 // ---------- Best matches ----------
@@ -911,11 +926,17 @@ function render() {
   renderSortControls();
   discoverView.hidden = viewMode !== "discover";
   browseView.hidden = viewMode !== "browse";
+  document.getElementById("stats-view").hidden = viewMode !== "stats";
+  // Search, filters, and sorting pick postings; they don't apply to stats.
+  for (const id of ["toolbar", "sort-row"]) document.getElementById(id).hidden = viewMode === "stats";
+  if (viewMode === "stats") document.getElementById("sort-hint").hidden = true;
   for (const tab of modeTabs) tab.setAttribute("aria-selected", String(tab.dataset.mode === viewMode));
   if (viewMode === "discover") {
     renderDiscover();
-  } else {
+  } else if (viewMode === "browse") {
     renderBrowse();
+  } else {
+    renderCurrentStats();
   }
 }
 

@@ -199,7 +199,7 @@
         </div>
       </section>
 
-      <section class="toolbar" aria-label="Search and filters">
+      <section id="toolbar" class="toolbar" aria-label="Search and filters">
         <div class="search-row">
           <label class="search">
             <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -255,9 +255,10 @@
       <div class="mode-switch" role="tablist" aria-label="View">
         <button class="mode-tab" type="button" role="tab" data-mode="discover" aria-selected="true">🎴 Discover</button>
         <button class="mode-tab" type="button" role="tab" data-mode="browse" aria-selected="false">📋 Browse</button>
+        <button class="mode-tab" type="button" role="tab" data-mode="stats" aria-selected="false">📊 Stats</button>
       </div>
 
-      <div class="sort-row">
+      <div id="sort-row" class="sort-row">
         <label class="sort-label">
           <span>Sort</span>
           <select id="sort-select">
@@ -285,6 +286,10 @@
           <button class="deck-button deck-save" type="button" data-direction="right" aria-label="Save for later">★</button>
         </div>
         <p id="deck-count" class="deck-count" aria-live="polite"></p>
+      </section>
+
+      <section id="stats-view" class="stats-view" aria-label="Your stats" hidden>
+        <div id="stats-content"></div>
       </section>
 
       <section id="browse-view" class="browse-view" aria-label="Browse" hidden>
