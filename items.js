@@ -53,6 +53,15 @@ export const ITEMS = [
   { id: "resume-royalty", type: "title", name: "Résumé Royalty", rarity: "rare", cost: 200, description: "Shown under your level." },
   { id: "swipe-master", type: "title", name: "Swipe Master", rarity: "rare", cost: 250, description: "Shown under your level." },
   { id: "lucky-swiper", type: "title", name: "Lucky Swiper", rarity: "legendary", cost: null, description: "Found only in loot chests." },
+
+  // Limited-time items: each is in the shop for one week (see weekly.js), and
+  // finishing all three weekly challenges that week gives it for free.
+  { id: "frostbite", type: "skin", name: "Frostbite", rarity: "legendary", cost: 800, limited: true, description: "An icy card with snow drifting down." },
+  { id: "snowfall", type: "celebration", name: "Snowfall", rarity: "legendary", cost: 800, limited: true, description: "A gentle flurry of snowflakes." },
+  { id: "city-lights", type: "banner", name: "City Lights", rarity: "legendary", cost: 800, limited: true, description: "A skyline at dusk with windows flickering on." },
+  { id: "spring-bloom", type: "skin", name: "Spring Bloom", rarity: "legendary", cost: 800, limited: true, description: "Soft petals drifting across the card." },
+  { id: "fireflies", type: "banner", name: "Fireflies", rarity: "legendary", cost: 800, limited: true, description: "Fireflies glowing over a summer night." },
+  { id: "weekly-warrior", type: "title", name: "Weekly Warrior", rarity: "legendary", cost: 800, limited: true, description: "Shown under your level." },
 ];
 
 const ITEMS_BY_ID = new Map(ITEMS.map((item) => [item.id, item]));
@@ -68,8 +77,9 @@ export function slotFor(type) {
 /** Items every player owns from the start: each slot's free default. */
 export const DEFAULT_ITEM_IDS = ITEMS.filter((item) => item.cost === 0).map((item) => item.id);
 
-// Items the shop can sell: not free, and not chest-only.
-const SHOP_ITEMS = ITEMS.filter((item) => item.cost > 0);
+// Items the daily shop can sell: not free, not chest-only, and not limited-time (those
+// are sold only in their week; see weekly.js).
+const SHOP_ITEMS = ITEMS.filter((item) => item.cost > 0 && !item.limited);
 export const FEATURED_COUNT = 2;
 export const DAILY_COUNT = 4;
 
@@ -112,7 +122,7 @@ export function shopRotation(dayKeyText) {
  * the player doesn't own yet. Returns null when they own everything.
  */
 export function pickChestItem(ownedIds, random) {
-  const candidates = ITEMS.filter((item) => item.cost !== 0 && !ownedIds.has(item.id));
+  const candidates = ITEMS.filter((item) => item.cost !== 0 && !item.limited && !ownedIds.has(item.id));
   const totalWeight = candidates.reduce((total, item) => total + RARITIES[item.rarity].weight, 0);
   let roll = random() * totalWeight;
   for (const item of candidates) {

@@ -8,13 +8,14 @@ import {
   useAccount,
   useGuest,
 } from "./activity.js";
-import { eventType, formatEventTime, hasDetails, upcomingEvents } from "./application-details.js";
-import { fillIn, followUpAnswer } from "./answers.js";
 import { copyText, openAnswers, refreshAnswers, setUpAnswers } from "./answers-view.js";
+import { fillIn, followUpAnswer } from "./answers.js";
+import { eventType, formatEventTime, hasDetails, upcomingEvents } from "./application-details.js";
 import { burstConfetti, showToast } from "./celebrate.js";
-import { openDetails, setUpDetails } from "./details-view.js";
+import { playCelebration } from "./celebrations.js";
 import { setTextWithCoins } from "./coin-icon.js";
 import { renderDeck, swipeTopCard } from "./deck.js";
+import { openDetails, setUpDetails } from "./details-view.js";
 import { FIELDS, fieldById, fieldIdOf } from "./fields.js";
 import {
   ACHIEVEMENTS,
@@ -29,17 +30,18 @@ import {
   stageById,
   withStage,
 } from "./game.js";
+import { itemById } from "./items.js";
 import { METRO_AREAS, STATE_NAMES, isRemoteUs, metroIdOf, stateCodeOf } from "./locations.js";
 import { guessCompanyDomain, logoUrl } from "./logos.js";
-import { ROLES, roleIdsOf } from "./roles.js";
-import { playCelebration } from "./celebrations.js";
-import { COINS, STREAK_FREEZE, applicationCoins, daysToFreeze, titleName, walletState } from "./shop.js";
-import { openShop, renderShop, setUpShop } from "./shop-view.js";
-import { applyPalette, setUpThemeToggle } from "./theme.js";
 import { followUpNudges, withFollowUp, withRemindersOff, withSnooze } from "./nudges.js";
-import { matchPosting, resumeSkills, stateCodeFrom } from "./resume.js";
 import { openResume, refreshResume, setUpResume } from "./resume-view.js";
+import { matchPosting, resumeSkills, stateCodeFrom } from "./resume.js";
+import { ROLES, roleIdsOf } from "./roles.js";
+import { openShop, renderShop, setUpShop } from "./shop-view.js";
+import { COINS, STREAK_FREEZE, applicationCoins, daysToFreeze, titleName, walletState } from "./shop.js";
+import { applyPalette, setUpThemeToggle } from "./theme.js";
 import { isTourOpen, startTour } from "./tour.js";
+import { WEEKLY_REWARD, timeLeft } from "./weekly.js";
 import {
   hideSplash,
   isSplashOpen,
@@ -325,7 +327,11 @@ function markApplied(posting) {
     // Kept so reminders and dates still name the company if the posting later leaves the data.
     company: posting.company_name,
     title: posting.title,
+    // Kept for weekly challenges ("3 different fields", "70%+ matches").
+    fieldId: posting.fieldId,
   };
+  const match = matchFor(posting);
+  if (match) application.match = match.score;
   appliedPostings[posting.id] = application;
   showToast(`✓ Applied to ${posting.company_name}  +${applicationXp(application)} XP · +${applicationCoins(application)} 🪙`, "xp");
   playCelebration(activity.wallet.celebration);
@@ -385,25 +391,43 @@ function undoLastSwipe() {
 
 // ---------- Game HUD ----------
 
+// One quest or challenge row: icon, name, reward, progress bar, and count.
+function createQuestItem(quest, rewardText, hint = null) {
+  const item = createElement("li", `quest${quest.done ? " done" : ""}`);
+  const label = createElement("div", "quest-label");
+  const reward = createElement("span", "quest-reward");
+  setTextWithCoins(reward, rewardText);
+  label.append(createElement("span", "quest-icon", quest.done ? "✅" : quest.icon), createElement("span", "quest-name", quest.name), reward);
+  const bar = createElement("div", "quest-bar");
+  const fill = createElement("div", "quest-fill");
+  fill.style.width = `${(quest.progress / quest.target) * 100}%`;
+  bar.append(fill);
+  item.append(label, bar, createElement("span", "quest-count", `${quest.progress} / ${quest.target}`));
+  if (hint) item.append(createElement("p", "quest-hint", hint));
+  return item;
+}
+
 function renderQuests(quests) {
-  const questList = document.getElementById("quest-list");
-  questList.replaceChildren(
-    ...quests.map((quest) => {
-      const item = createElement("li", `quest${quest.done ? " done" : ""}`);
-      const label = createElement("div", "quest-label");
-      label.append(
-        createElement("span", "quest-icon", quest.done ? "✅" : quest.icon),
-        createElement("span", "quest-name", quest.name),
-        createElement("span", "quest-reward", `+${quest.xp} XP`),
-      );
-      const bar = createElement("div", "quest-bar");
-      const fill = createElement("div", "quest-fill");
-      fill.style.width = `${(quest.progress / quest.target) * 100}%`;
-      bar.append(fill);
-      item.append(label, bar, createElement("span", "quest-count", `${quest.progress} / ${quest.target}`));
-      return item;
-    }),
+  document.getElementById("quest-list").replaceChildren(...quests.map((quest) => createQuestItem(quest, `+${quest.xp} XP`)));
+}
+
+// This week's three challenges, the reset countdown, and the limited item they lead to.
+function renderWeekly(weekly) {
+  document.getElementById("weekly-reset").textContent = `resets in ${timeLeft(weekly.endsAt)}`;
+  const noResume = currentSkills().length === 0;
+  document.getElementById("weekly-list").replaceChildren(
+    ...weekly.challenges.map((challenge) =>
+      createQuestItem(
+        challenge,
+        `+${WEEKLY_REWARD.xp} XP · +${WEEKLY_REWARD.coins} 🪙`,
+        challenge.hint && noResume && !challenge.done ? challenge.hint : null,
+      ),
+    ),
   );
+  const item = itemById(weekly.itemId);
+  document.getElementById("weekly-reward").textContent = weekly.allDone
+    ? `✓ All done! ${item.name} is yours this week.`
+    : `Finish all 3 to get this week's limited item free: ⏳ ${item.name}`;
 }
 
 function renderTrophies(achievements) {
@@ -460,6 +484,7 @@ function renderHud() {
   deck.className = `deck skin-${activity.wallet.skin}`;
 
   renderQuests(progress.quests);
+  renderWeekly(progress.weekly);
   renderNudges();
   renderUpcoming();
   renderTrophies(progress.achievements);
@@ -469,6 +494,18 @@ function renderHud() {
 // Celebrates anything new since the last update: finished quests, trophies, and level-ups.
 function celebrateChanges(previous, current, seenAchievementIds, previousLevel) {
   let isBigMoment = false;
+  // Only within the same week, so a new week's challenges don't look newly finished.
+  if (current.weekly.weekKey === previous.weekly.weekKey) {
+    current.weekly.challenges.forEach((challenge, index) => {
+      if (challenge.done && !previous.weekly.challenges[index].done) {
+        showToast(`🗓️ Weekly challenge complete: ${challenge.name}  +${WEEKLY_REWARD.xp} XP · +${WEEKLY_REWARD.coins} 🪙`, "quest");
+      }
+    });
+    if (current.weekly.allDone && !previous.weekly.allDone) {
+      showToast(`⏳ All weekly challenges done! You earned ${itemById(current.weekly.itemId).name}.`, "trophy");
+      isBigMoment = true;
+    }
+  }
   current.quests.forEach((quest, index) => {
     if (quest.done && !previous.quests[index].done) {
       showToast(`${quest.icon} Quest complete: ${quest.name}  +${quest.xp} XP · +${COINS.perQuest} 🪙`, "quest");
@@ -493,7 +530,11 @@ function afterWalletChange() {
 }
 
 function computeCurrentProgress() {
-  return computeProgress(Object.values(appliedPostings), Object.values(savedPostings), {
+  // Applications from before fields were saved get theirs from the posting data.
+  const applications = Object.entries(appliedPostings).map(([postingId, application]) =>
+    application.fieldId ? application : { ...application, fieldId: postingsById.get(postingId)?.fieldId },
+  );
+  return computeProgress(applications, Object.values(savedPostings), {
     frozenDays: activity.wallet.freezesUsed,
   });
 }

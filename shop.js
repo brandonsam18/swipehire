@@ -5,6 +5,7 @@
 // The items themselves are listed in items.js.
 import { dayKey } from "./game.js";
 import { DEFAULT_ITEM_IDS, RARITIES, SLOTS, itemById, pickChestItem, shopRotation, slotFor } from "./items.js";
+import { OWNED_ITEM_COINS, limitedItemFor, weekKey } from "./weekly.js";
 
 export const COINS = {
   perApplication: 10,
@@ -40,7 +41,8 @@ export function coinsEarned(progress) {
     progress.trophyCount * COINS.perTrophy +
     (progress.level - 1) * COINS.perLevelUp +
     (progress.stageCoins ?? 0) +
-    (progress.followUpCoins ?? 0)
+    (progress.followUpCoins ?? 0) +
+    (progress.weeklyCoins ?? 0)
   );
 }
 
@@ -59,8 +61,15 @@ export function walletState(progress, wallet) {
     if (itemId === STREAK_FREEZE.id) freezesGained += 1;
     else if (itemId) ownedIds.add(itemId);
   }
+  // Finishing all three weekly challenges gives that week's limited item, or coins if it's already owned.
+  let weeklyItemCoins = 0;
+  for (const week of progress.weekly?.completedWeeks ?? []) {
+    const itemId = limitedItemFor(week);
+    if (ownedIds.has(itemId)) weeklyItemCoins += OWNED_ITEM_COINS;
+    else ownedIds.add(itemId);
+  }
   return {
-    coins: coinsEarned(progress) + chestCoins - spent,
+    coins: coinsEarned(progress) + chestCoins + weeklyItemCoins - spent,
     chestsAvailable: Math.max(0, chestsEarned(progress) - wallet.chests.length),
     applicationsToNextChest: APPLICATIONS_PER_CHEST - (progress.applicationCount % APPLICATIONS_PER_CHEST),
     freezes: Math.max(0, freezesGained - wallet.freezesUsed.length),
@@ -81,7 +90,7 @@ export function purchaseBlocker(item, state) {
 
 /** Whether an item is for sale on this day: streak freezes always are, cosmetics only in that day's shop. */
 export function isForSale(itemId, now = new Date()) {
-  if (itemId === STREAK_FREEZE.id) return true;
+  if (itemId === STREAK_FREEZE.id || itemId === limitedItemFor(weekKey(now))) return true;
   const { featured, daily } = shopRotation(dayKey(now));
   return featured.includes(itemId) || daily.includes(itemId);
 }

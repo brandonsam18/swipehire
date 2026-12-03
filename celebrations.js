@@ -147,12 +147,39 @@ function trophyDance() {
   burstConfetti(60);
 }
 
+function snowfall() {
+  const flakes = Array.from({ length: 90 }, () => ({
+    x: Math.random(),
+    startY: randomBetween(-0.4, -0.02),
+    size: randomBetween(2, 5),
+    // Screen heights per second, with a gentle side-to-side sway.
+    speed: randomBetween(0.25, 0.5),
+    sway: randomBetween(10, 30),
+    swaySpeed: randomBetween(1.5, 3),
+  }));
+  runCanvas(2600, (context, elapsed, { width, height }) => {
+    const seconds = elapsed / 1000;
+    context.globalAlpha = Math.min(1, (2600 - elapsed) / 500);
+    context.fillStyle = "#ffffff";
+    context.shadowColor = "rgba(160, 210, 255, 0.9)";
+    context.shadowBlur = 6;
+    for (const flake of flakes) {
+      const x = flake.x * width + Math.sin(seconds * flake.swaySpeed) * flake.sway;
+      const y = (flake.startY + flake.speed * seconds) * height;
+      context.beginPath();
+      context.arc(x, y, flake.size, 0, Math.PI * 2);
+      context.fill();
+    }
+  });
+}
+
 const CELEBRATIONS = {
   confetti: () => burstConfetti(80),
   "coin-rain": coinRain,
   fireworks,
   rocket: rocketLaunch,
   "trophy-dance": trophyDance,
+  snowfall,
 };
 
 /** Plays a celebration by its item id, falling back to confetti. Skipped when the device asks for less motion. */

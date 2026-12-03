@@ -7,6 +7,7 @@ import { playCelebration } from "./celebrations.js";
 import { setTextWithCoins } from "./coin-icon.js";
 import { dayKey } from "./game.js";
 import { ITEMS, RARITIES, SLOTS, itemById, shopRotation } from "./items.js";
+import { OWNED_ITEM_COINS, timeLeft } from "./weekly.js";
 import {
   MAX_STREAK_FREEZES,
   STREAK_FREEZE,
@@ -119,12 +120,24 @@ function renderChestStage(wallet) {
   setTextWithCoins(prizeText, chestRevealText ?? "");
 }
 
+// This week's limited item: buy it, or finish all three weekly challenges to get it free.
+function renderLimitedItem(wallet) {
+  const weekly = getProgress().weekly;
+  document.getElementById("limited-countdown").textContent = `· leaves in ${timeLeft(weekly.endsAt)}`;
+  document.getElementById("limited-list").replaceChildren(createShopTile(weekly.itemId, wallet));
+  const doneCount = weekly.challenges.filter((challenge) => challenge.done).length;
+  document.getElementById("limited-note").textContent = weekly.allDone
+    ? `✓ You finished all 3 weekly challenges, so this one's yours (or ${OWNED_ITEM_COINS} coins if you already had it).`
+    : `Or get it free: finish all 3 weekly challenges (${doneCount}/3 done). After this week, it leaves the shop.`;
+}
+
 function renderItemShop(wallet) {
   renderChestStage(wallet);
   const rotation = shopRotation(dayKey(new Date()));
   document.getElementById("shop-refresh").textContent = `New items in ${timeUntilMidnight()}`;
   document.getElementById("featured-list").replaceChildren(...rotation.featured.map((id) => createShopTile(id, wallet)));
   document.getElementById("daily-list").replaceChildren(...rotation.daily.map((id) => createShopTile(id, wallet)));
+  renderLimitedItem(wallet);
 
   const freezeBlocker = purchaseBlocker(STREAK_FREEZE, wallet);
   const freezeItem = createElement("li", "shop-item");

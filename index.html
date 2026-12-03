@@ -183,6 +183,11 @@
         <div class="quests">
           <h2 class="quests-heading">Daily quests <span class="quests-reset">reset at midnight</span></h2>
           <ul id="quest-list" class="quest-list"></ul>
+          <div class="weekly">
+            <h2 class="quests-heading">🗓️ Weekly challenges <span id="weekly-reset" class="quests-reset"></span></h2>
+            <ul id="weekly-list" class="quest-list"></ul>
+            <p id="weekly-reward" class="weekly-reward"></p>
+          </div>
           <div id="nudges" class="upcoming nudges" hidden>
             <h2 class="quests-heading">📨 Follow up <button id="edit-follow-up" class="link-button" type="button">Edit message</button></h2>
             <ul id="nudge-list" class="nudge-list"></ul>
@@ -331,6 +336,12 @@
         </section>
 
         <p id="shop-refresh" class="shop-refresh"></p>
+
+        <section class="shop-section limited-section" aria-labelledby="limited-heading">
+          <h3 id="limited-heading" class="shop-section-title">⏳ This week only <span id="limited-countdown" class="limited-countdown"></span></h3>
+          <ul id="limited-list" class="item-grid item-grid-featured"></ul>
+          <p id="limited-note" class="shop-earn-hint"></p>
+        </section>
 
         <section class="shop-section" aria-labelledby="featured-heading">
           <h3 id="featured-heading" class="shop-section-title">⭐ Featured</h3>
