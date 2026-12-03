@@ -1,0 +1,59 @@
+// Notes and dates on an application: free-text notes plus dated events such as
+// interviews and assessments. Dates are stored as the player's local wall time
+// ("2026-12-10T14:00", the format of a date-and-time input), so an interview
+// at 2 PM stays at 2 PM on every device.
+
+export const EVENT_TYPES = [
+  { id: "assessment", icon: "📝", name: "Online assessment" },
+  { id: "interview", icon: "🎤", name: "Interview" },
+  { id: "follow-up", icon: "📨", name: "Follow-up" },
+  { id: "other", icon: "📌", name: "Other" },
+];
+
+export const MAX_NOTES_LENGTH = 5000;
+export const UPCOMING_LIMIT = 4;
+
+export function eventType(typeId) {
+  return EVENT_TYPES.find((type) => type.id === typeId) ?? EVENT_TYPES.at(-1);
+}
+
+/** A new, undated event of a type. */
+export function newEvent(typeId = "interview") {
+  return { id: `event-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, type: typeId, at: "", label: "" };
+}
+
+/** Whether an application has notes or dates worth warning about before they're deleted. */
+export function hasDetails(application) {
+  return Boolean(application?.notes?.trim()) || (application?.events ?? []).some((event) => event.at);
+}
+
+/**
+ * The next dated events across all applications, soonest first. Events that
+ * have already started are left out.
+ * @param appliedPostings map of posting id -> application
+ */
+export function upcomingEvents(appliedPostings, now = new Date(), limit = UPCOMING_LIMIT) {
+  const upcoming = [];
+  for (const [postingId, application] of Object.entries(appliedPostings)) {
+    for (const event of application.events ?? []) {
+      const time = new Date(event.at);
+      if (!event.at || Number.isNaN(time.getTime()) || time < now) continue;
+      upcoming.push({ postingId, application, event, time });
+    }
+  }
+  return upcoming.sort((a, b) => a.time - b.time).slice(0, limit);
+}
+
+function startOfDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/** A short, friendly date: "Today, 2:00 PM", "Tomorrow, 9:30 AM", or "Thu, Dec 10, 2:00 PM". */
+export function formatEventTime(time, now = new Date()) {
+  const clock = time.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const daysAway = Math.round((startOfDay(time) - startOfDay(now)) / 86400000);
+  if (daysAway === 0) return `Today, ${clock}`;
+  if (daysAway === 1) return `Tomorrow, ${clock}`;
+  const day = time.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  return `${day}, ${clock}`;
+}

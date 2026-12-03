@@ -8,8 +8,10 @@ import {
   useAccount,
   useGuest,
 } from "./activity.js";
+import { eventType, formatEventTime, hasDetails, upcomingEvents } from "./application-details.js";
 import { openAnswers, refreshAnswers, setUpAnswers } from "./answers-view.js";
 import { burstConfetti, showToast } from "./celebrate.js";
+import { openDetails, setUpDetails } from "./details-view.js";
 import { setTextWithCoins } from "./coin-icon.js";
 import { renderDeck, swipeTopCard } from "./deck.js";
 import { FIELDS, fieldById, fieldIdOf } from "./fields.js";
@@ -92,6 +94,7 @@ const showMoreButton = document.getElementById("show-more-button");
 const trophyDialog = document.getElementById("trophy-dialog");
 const shopDialog = document.getElementById("shop-dialog");
 const answersDialog = document.getElementById("answers-dialog");
+const detailsDialog = document.getElementById("details-dialog");
 const playerBanner = document.getElementById("player-banner");
 const accountButton = document.getElementById("account-button");
 const accountDialog = document.getElementById("account-dialog");
@@ -326,6 +329,9 @@ function afterActivityChange() {
 
 function toggleApplied(posting) {
   if (posting.id in appliedPostings) {
+    const application = appliedPostings[posting.id];
+    const message = `Un-mark ${posting.company_name} as applied? This also deletes its notes and dates, and can't be undone.`;
+    if (hasDetails(application) && !window.confirm(message)) return;
     delete appliedPostings[posting.id];
   } else {
     markApplied(posting);
@@ -439,6 +445,7 @@ function renderHud() {
   deck.className = `deck skin-${activity.wallet.skin}`;
 
   renderQuests(progress.quests);
+  renderUpcoming();
   renderTrophies(progress.achievements);
   renderShop();
 }
@@ -575,7 +582,11 @@ function createPostingItem(posting) {
   appliedButton.setAttribute("aria-pressed", String(Boolean(application)));
   appliedButton.addEventListener("click", () => toggleApplied(posting));
 
-  if (application) info.append(createStageSelect(posting, application));
+  if (application) {
+    const tracking = createElement("div", "application-tracking");
+    tracking.append(createStageSelect(posting, application), createDetailsButton(posting, application));
+    info.append(tracking);
+  }
 
   const buttons = createElement("div", "posting-buttons");
   const applyControl = isClosed
@@ -597,6 +608,41 @@ function createAnswersButton(posting) {
   button.setAttribute("aria-label", `Your saved answers, filled in for ${posting.company_name}`);
   button.addEventListener("click", () => openAnswers(posting));
   return button;
+}
+
+// Opens the notes and dates for an application; a dot shows when it already has some.
+function createDetailsButton(posting, application) {
+  const button = createElement("button", "button button-secondary details-button", hasDetails(application) ? "📝 Details •" : "📝 Details");
+  button.type = "button";
+  button.setAttribute("aria-label", `Notes and dates for your application to ${posting.company_name}`);
+  button.addEventListener("click", () => openDetails(posting));
+  return button;
+}
+
+// The next interviews, assessments, and follow-ups across all applications.
+function renderUpcoming() {
+  const upcoming = upcomingEvents(appliedPostings);
+  document.getElementById("upcoming").hidden = upcoming.length === 0;
+  document.getElementById("upcoming-list").replaceChildren(
+    ...upcoming.map(({ postingId, application, event, time }) => {
+      const type = eventType(event.type);
+      const posting = postingsById.get(postingId);
+      const company = posting?.company_name ?? application.company ?? "An application";
+      const when = formatEventTime(time);
+      const item = createElement("li");
+      const button = createElement("button", `upcoming-item${/^(Today|Tomorrow)/.test(when) ? " soon" : ""}`);
+      button.type = "button";
+      button.disabled = !posting;
+      button.append(
+        createElement("span", "upcoming-icon", type.icon),
+        createElement("span", "upcoming-what", `${event.label || type.name} · ${company}`),
+        createElement("span", "upcoming-when", when),
+      );
+      if (posting) button.addEventListener("click", () => openDetails(posting));
+      item.append(button);
+      return item;
+    }),
+  );
 }
 
 // The picker for where an application stands (Applied, OA, Interview, Offer, Rejected).
@@ -1006,7 +1052,8 @@ const ARROW_DIRECTIONS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up"
 
 function handleKeyDown(event) {
   const direction = ARROW_DIRECTIONS[event.key];
-  const dialogOpen = trophyDialog.open || shopDialog.open || answersDialog.open || accountDialog.open || isTourOpen();
+  const dialogOpen =
+    trophyDialog.open || shopDialog.open || answersDialog.open || detailsDialog.open || accountDialog.open || isTourOpen();
   if (!direction || viewMode !== "discover" || dialogOpen || isSplashOpen()) return;
   if (event.target.closest("input, select, textarea")) return;
   event.preventDefault();
@@ -1044,6 +1091,9 @@ document.getElementById("shop-button").addEventListener("click", () => openShop(
 document.getElementById("tour-button").addEventListener("click", runTour);
 document.getElementById("answers-button").addEventListener("click", () => openAnswers());
 setUpAnswers();
+setUpDetails({ changed: renderUpcoming });
+// The list's "📝 Details •" dots catch up once the panel closes.
+detailsDialog.addEventListener("close", render);
 setUpShop({ progressSource: () => progress, walletChanged: afterWalletChange });
 document.getElementById("trophy-close").addEventListener("click", () => trophyDialog.close());
 trophyDialog.addEventListener("click", (event) => {

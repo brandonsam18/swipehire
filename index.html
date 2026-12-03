@@ -183,6 +183,10 @@
         <div class="quests">
           <h2 class="quests-heading">Daily quests <span class="quests-reset">reset at midnight</span></h2>
           <ul id="quest-list" class="quest-list"></ul>
+          <div id="upcoming" class="upcoming" hidden>
+            <h2 class="quests-heading">📅 Upcoming</h2>
+            <ul id="upcoming-list" class="upcoming-list"></ul>
+          </div>
         </div>
       </section>
 
@@ -351,6 +355,32 @@
         <ul id="custom-answers" class="answer-list"></ul>
         <button id="add-answer-button" class="button button-secondary add-answer" type="button">+ Add an answer</button>
       </section>
+    </dialog>
+
+    <dialog id="details-dialog" class="trophy-dialog details-dialog" aria-labelledby="details-heading">
+      <div class="dialog-header">
+        <div>
+          <h2 id="details-heading">📝 Details</h2>
+          <p id="details-subtitle" class="details-subtitle"></p>
+        </div>
+        <button id="details-close" class="icon-button" type="button" aria-label="Close details">✕</button>
+      </div>
+
+      <section class="shop-section">
+        <label class="shop-section-title" for="details-notes">Notes</label>
+        <textarea id="details-notes" class="answer-text details-notes" rows="5" placeholder="Interviewer names, questions they asked, what to prepare…"></textarea>
+      </section>
+
+      <section class="shop-section" aria-labelledby="dates-heading">
+        <h3 id="dates-heading" class="shop-section-title">Dates</h3>
+        <ul id="details-events" class="answer-list"></ul>
+        <button id="add-event-button" class="button button-secondary add-answer" type="button">+ Add a date</button>
+      </section>
+
+      <p class="answers-warning">Saved automatically as you type.</p>
+      <div class="answer-buttons">
+        <button id="details-done" class="button applied-button" type="button">Done</button>
+      </div>
     </dialog>
 
     <dialog id="account-dialog" class="trophy-dialog account-dialog" aria-labelledby="account-heading">

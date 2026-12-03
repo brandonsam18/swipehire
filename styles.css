@@ -1756,6 +1756,135 @@ kbd {
   min-width: 40px;
 }
 
+/* Notes and dates on applications */
+
+.application-tracking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.application-tracking .stage-picker {
+  margin-top: 0;
+}
+
+.details-button {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.upcoming {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.upcoming-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.upcoming-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.upcoming-item:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.upcoming-item:disabled {
+  cursor: default;
+}
+
+/* Today and tomorrow stand out. */
+.upcoming-item.soon {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.upcoming-what {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.upcoming-when {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.details-dialog {
+  width: min(600px, calc(100vw - 32px));
+}
+
+.details-subtitle {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+.details-notes {
+  display: block;
+  margin-top: 6px;
+}
+
+.event-row {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+
+.event-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.event-type,
+.event-time,
+.event-label {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.event-time {
+  flex: 1;
+  color-scheme: inherit;
+}
+
+.event-delete {
+  min-height: 38px;
+}
+
 /* Application stages */
 
 .pipeline {
