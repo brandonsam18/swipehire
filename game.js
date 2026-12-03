@@ -58,6 +58,13 @@ function stageRewards(applications) {
   return { xp, coins };
 }
 
+// Following up from a nudge (see nudges.js) is a good habit, so it earns a little.
+export const FOLLOW_UP_REWARD = { xp: 20, coins: 5 };
+
+function followUpCount(applications) {
+  return applications.flatMap((application) => application.events ?? []).filter((event) => event.fromNudge).length;
+}
+
 export const LEVELS = [
   { title: "Intern Hopeful", xp: 0 },
   { title: "Résumé Rookie", xp: 500 },
@@ -225,8 +232,10 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
   const stageCounts = Object.fromEntries(STAGES.map((stage) => [stage.id, 0]));
   for (const application of applications) stageCounts[currentStage(application)] += 1;
 
+  const followUps = followUpCount(applications);
   const xp =
     stageReward.xp +
+    followUps * FOLLOW_UP_REWARD.xp +
     stats.applicationCount * XP_PER_APPLICATION +
     stats.freshCount * XP_FRESH_BONUS +
     stats.saveCount * XP_PER_SAVE +
@@ -245,6 +254,7 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     perfectQuestDays,
     trophyCount: achievements.filter((achievement) => achievement.unlocked).length,
     stageCoins: stageReward.coins,
+    followUpCoins: followUps * FOLLOW_UP_REWARD.coins,
     stageCounts,
     streakDays,
     todayKey,

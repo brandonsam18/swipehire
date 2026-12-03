@@ -23,6 +23,22 @@ export const STARTER_QUESTIONS = [
   "Describe a challenge you overcame and what you learned.",
 ];
 
+// The saved answer that follow-up nudges copy (see nudges.js). Players can edit it in Answers.
+export const FOLLOW_UP_QUESTION = "Follow-up message";
+export const DEFAULT_FOLLOW_UP =
+  "Hi, I applied for the {role} position at {company} a couple of weeks ago and wanted to follow up. " +
+  "I'm still very interested in the role and would love to hear about next steps. Thank you for your time!";
+
+/** The player's follow-up message, adding the starter one to their answers if they don't have one yet. */
+export function followUpAnswer(answers) {
+  let entry = answers.custom.find((candidate) => candidate.question === FOLLOW_UP_QUESTION);
+  if (!entry) {
+    entry = { ...newAnswer(FOLLOW_UP_QUESTION), answer: DEFAULT_FOLLOW_UP };
+    answers.custom.push(entry);
+  }
+  return entry;
+}
+
 // Longest answer we keep, so one runaway paste can't fill up the saved data.
 export const MAX_ANSWER_LENGTH = 5000;
 

@@ -1732,6 +1732,13 @@ kbd {
   white-space: pre-wrap;
 }
 
+.answer-warning {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--warning);
+}
+
 .answer-buttons {
   display: flex;
   justify-content: flex-end;
@@ -1883,6 +1890,56 @@ kbd {
 
 .event-delete {
   min-height: 38px;
+}
+
+/* Follow-up nudges */
+
+.nudge-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.nudge {
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+  border-left: 3px solid var(--accent);
+}
+
+.nudge-text {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.nudge-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nudge-button {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+}
+
+.link-button {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
 }
 
 /* Application stages */

@@ -9,7 +9,8 @@ import {
   useGuest,
 } from "./activity.js";
 import { eventType, formatEventTime, hasDetails, upcomingEvents } from "./application-details.js";
-import { openAnswers, refreshAnswers, setUpAnswers } from "./answers-view.js";
+import { fillIn, followUpAnswer } from "./answers.js";
+import { copyText, openAnswers, refreshAnswers, setUpAnswers } from "./answers-view.js";
 import { burstConfetti, showToast } from "./celebrate.js";
 import { openDetails, setUpDetails } from "./details-view.js";
 import { setTextWithCoins } from "./coin-icon.js";
@@ -20,6 +21,7 @@ import {
   FRESH_POSTING_DAYS,
   STAGES,
   XP_PER_SAVE,
+  FOLLOW_UP_REWARD,
   applicationXp,
   computeProgress,
   currentStage,
@@ -34,6 +36,7 @@ import { playCelebration } from "./celebrations.js";
 import { COINS, STREAK_FREEZE, applicationCoins, daysToFreeze, titleName, walletState } from "./shop.js";
 import { openShop, renderShop, setUpShop } from "./shop-view.js";
 import { applyPalette, setUpThemeToggle } from "./theme.js";
+import { followUpNudges, withFollowUp, withRemindersOff, withSnooze } from "./nudges.js";
 import { isTourOpen, startTour } from "./tour.js";
 import {
   hideSplash,
@@ -310,6 +313,9 @@ function markApplied(posting) {
     // Fields without specific roles count as one kind of role, so the Explorer trophy works in every field.
     roleIds: posting.roleIds.size > 0 ? [...posting.roleIds] : [`field:${posting.fieldId}`],
     metroIds: [...posting.metroIds],
+    // Kept so reminders and dates still name the company if the posting later leaves the data.
+    company: posting.company_name,
+    title: posting.title,
   };
   appliedPostings[posting.id] = application;
   showToast(`✓ Applied to ${posting.company_name}  +${applicationXp(application)} XP · +${applicationCoins(application)} 🪙`, "xp");
@@ -445,6 +451,7 @@ function renderHud() {
   deck.className = `deck skin-${activity.wallet.skin}`;
 
   renderQuests(progress.quests);
+  renderNudges();
   renderUpcoming();
   renderTrophies(progress.achievements);
   renderShop();
@@ -617,6 +624,69 @@ function createDetailsButton(posting, application) {
   button.setAttribute("aria-label", `Notes and dates for your application to ${posting.company_name}`);
   button.addEventListener("click", () => openDetails(posting));
   return button;
+}
+
+const COPIED_FEEDBACK_MS = 1500;
+
+// A posting for filling in {company} and {role}, even if it has left the internship data.
+function postingFor(postingId, application) {
+  return postingsById.get(postingId) ?? { company_name: application.company ?? "the company", title: application.title ?? "role" };
+}
+
+function createNudgeButton(text, label, onClick) {
+  const button = createElement("button", "button button-secondary nudge-button", text);
+  button.type = "button";
+  button.setAttribute("aria-label", label);
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+// Applications that have been quiet for two weeks, with ways to follow up, snooze, or stop reminders.
+function renderNudges() {
+  const nudges = followUpNudges(appliedPostings);
+  document.getElementById("nudges").hidden = nudges.length === 0;
+  document.getElementById("nudge-list").replaceChildren(
+    ...nudges.map(({ postingId, application, daysQuiet }) => {
+      const posting = postingFor(postingId, application);
+      const company = posting.company_name;
+      const item = createElement("li", "nudge");
+      item.append(
+        createElement("p", "nudge-text", `${company} · ${daysQuiet} days with no reply yet`),
+      );
+
+      const copyButton = createNudgeButton("📋 Copy message", `Copy a follow-up message for ${company}`, async () => {
+        const entry = followUpAnswer(activity.answers);
+        saveActivity();
+        const copied = await copyText(fillIn(entry.answer, posting));
+        copyButton.textContent = copied ? "✓ Copied" : "Couldn't copy";
+        setTimeout(() => {
+          copyButton.textContent = "📋 Copy message";
+        }, COPIED_FEEDBACK_MS);
+      });
+      const doneButton = createNudgeButton("✓ Followed up", `Mark ${company} as followed up`, () => {
+        appliedPostings[postingId] = withFollowUp(application);
+        showToast(`📨 Followed up with ${company}  +${FOLLOW_UP_REWARD.xp} XP · +${FOLLOW_UP_REWARD.coins} 🪙`, "xp");
+        afterActivityChange();
+      });
+      doneButton.classList.replace("button-secondary", "applied-button");
+      const snoozeButton = createNudgeButton("Snooze 7 days", `Remind me about ${company} in a week`, () => {
+        appliedPostings[postingId] = withSnooze(application);
+        showToast(`😴 Snoozed ${company} for a week`, "info");
+        afterActivityChange();
+      });
+      const offButton = createNudgeButton("✕", `Don't remind me about ${company}`, () => {
+        appliedPostings[postingId] = withRemindersOff(application);
+        showToast(`No more follow-up reminders for ${company}`, "info");
+        afterActivityChange();
+      });
+      offButton.title = "Don't remind me";
+
+      const buttons = createElement("div", "nudge-buttons");
+      buttons.append(copyButton, doneButton, snoozeButton, offButton);
+      item.append(buttons);
+      return item;
+    }),
+  );
 }
 
 // The next interviews, assessments, and follow-ups across all applications.
@@ -1092,6 +1162,11 @@ document.getElementById("tour-button").addEventListener("click", runTour);
 document.getElementById("answers-button").addEventListener("click", () => openAnswers());
 setUpAnswers();
 setUpDetails({ changed: renderUpcoming });
+document.getElementById("edit-follow-up").addEventListener("click", () => {
+  followUpAnswer(activity.answers);
+  saveActivity();
+  openAnswers();
+});
 // The list's "📝 Details •" dots catch up once the panel closes.
 detailsDialog.addEventListener("close", render);
 setUpShop({ progressSource: () => progress, walletChanged: afterWalletChange });

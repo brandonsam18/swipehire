@@ -2,7 +2,15 @@
 // each with a Copy button. Opened from a posting, it fills in {company} and
 // {role} with that posting's details. Edits save as the player types.
 import { activity, saveActivity } from "./activity.js";
-import { MAX_ANSWER_LENGTH, PROFILE_FIELDS, fillIn, hasPlaceholder, newAnswer } from "./answers.js";
+import {
+  DEFAULT_FOLLOW_UP,
+  FOLLOW_UP_QUESTION,
+  MAX_ANSWER_LENGTH,
+  PROFILE_FIELDS,
+  fillIn,
+  hasPlaceholder,
+  newAnswer,
+} from "./answers.js";
 
 const COPIED_FEEDBACK_MS = 1500;
 
@@ -21,21 +29,40 @@ function createElement(tag, className, text) {
   return element;
 }
 
-// Puts text on the clipboard. Falls back to a hidden text box for browsers without the Clipboard API.
-async function copyText(text) {
+// Copies right away, during the click: the browser fires a "copy" event, and we
+// put the exact text on the clipboard in it. Returns true only if that happened.
+function copyDuringClick(text) {
+  let copied = false;
+  const putText = (event) => {
+    event.clipboardData.setData("text/plain", text);
+    event.preventDefault();
+    copied = true;
+  };
+  document.addEventListener("copy", putText);
+  try {
+    document.execCommand("copy");
+  } catch {
+    // Not supported here; the Clipboard API below gets a chance instead.
+  } finally {
+    document.removeEventListener("copy", putText);
+  }
+  return copied;
+}
+
+/**
+ * Puts text on the clipboard, returning whether it really got there. Call it
+ * straight from a click, before any `await`: browsers only allow copying while
+ * they still count it as part of the click. (The old version tried the
+ * Clipboard API first and fell back after an `await`, by which time the
+ * fallback could fail while still reporting success.)
+ */
+export async function copyText(text) {
+  if (copyDuringClick(text)) return true;
   try {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    const helper = createElement("textarea");
-    helper.value = text;
-    helper.setAttribute("readonly", "");
-    helper.className = "visually-hidden";
-    answersDialog.append(helper);
-    helper.select();
-    const copied = document.execCommand("copy");
-    helper.remove();
-    return copied;
+    return false;
   }
 }
 
@@ -129,17 +156,39 @@ function createCustomAnswer(entry) {
     entry.question = question.value;
     saveActivity();
   });
+  // The follow-up message is copied for many companies, so it warns when it has no
+  // {company} or {role} (for example, after one company's message was pasted into it).
+  const isFollowUp = entry.question === FOLLOW_UP_QUESTION;
+  const warning = createElement("p", "answer-warning", "⚠️ This doesn't use {company} or {role}, so it will say the same thing for every company.");
+  const updateWarning = () => {
+    warning.hidden = !isFollowUp || !answer.value.trim() || hasPlaceholder(answer.value);
+  };
+
   answer.addEventListener("input", () => {
     entry.answer = answer.value;
     update();
     updatePreview();
+    updateWarning();
     saveActivity();
   });
   updatePreview();
+  updateWarning();
 
   const buttons = createElement("div", "answer-buttons");
+  if (isFollowUp) {
+    const resetButton = createElement("button", "button button-secondary", "Reset to starter message");
+    resetButton.type = "button";
+    resetButton.addEventListener("click", () => {
+      if (answer.value.trim() && answer.value !== DEFAULT_FOLLOW_UP && !window.confirm("Replace your follow-up message with the starter one?")) {
+        return;
+      }
+      answer.value = DEFAULT_FOLLOW_UP;
+      answer.dispatchEvent(new Event("input"));
+    });
+    buttons.append(resetButton);
+  }
   buttons.append(deleteButton, copyButton);
-  item.append(question, answer, preview, buttons);
+  item.append(question, answer, preview, warning, buttons);
   return item;
 }
 

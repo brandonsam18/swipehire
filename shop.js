@@ -39,7 +39,8 @@ export function coinsEarned(progress) {
     progress.questCompletions * COINS.perQuest +
     progress.trophyCount * COINS.perTrophy +
     (progress.level - 1) * COINS.perLevelUp +
-    (progress.stageCoins ?? 0)
+    (progress.stageCoins ?? 0) +
+    (progress.followUpCoins ?? 0)
   );
 }
 
