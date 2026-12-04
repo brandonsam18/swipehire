@@ -2,6 +2,10 @@
 // of the app, with a card explaining it. It starts on its own for new players
 // and can be replayed from the "?" button in the top bar.
 
+// Bump when steps are added, so players who saw an older tour get the new steps once.
+export const TOUR_VERSION = 2;
+
+// `addedIn` marks the tour version a step first appeared in (1 when left out).
 export const TOUR_STEPS = [
   {
     targets: ["#deck"],
@@ -14,21 +18,46 @@ export const TOUR_STEPS = [
     text: "Search, or open Filters to pick your field, location, degree, and term for a deck that fits you.",
   },
   {
-    targets: ["#player-card"],
+    targets: ["#sort-row"],
+    title: "See your best matches first",
+    text: "Add your resume (paste it or upload a PDF), then sort by ⭐ Best matches to see the internships that fit your skills first.",
+    addedIn: 2,
+  },
+  {
+    // The card's contents, not the card: on wide screens the card stretches to match the column beside it.
+    targets: ["#player-banner", ".player-main", ".player-stats"],
     title: "Level up as you apply",
     text: "Every application earns XP and coins. Level up, unlock trophies, and apply each day to keep your streak alive.",
   },
   {
-    targets: [".quests"],
-    title: "Daily quests",
-    text: "New quests every day. Finish them for bonus XP and coins, and finish all three for a loot chest.",
+    targets: [".weekly"],
+    title: "Quests and weekly challenges",
+    text: "Daily quests (just above) reset every night. Weekly challenges reset on Monday, and finishing all three earns that week's limited item.",
+    addedIn: 2,
+  },
+  {
+    targets: [".mode-switch"],
+    title: "Track and review",
+    text: "Browse lists every internship and tracks each application's stage, notes, and interview dates. Stats shows how your search is going.",
+    addedIn: 2,
+  },
+  {
+    targets: ["#answers-button"],
+    title: "Apply faster",
+    text: "Save your details and common answers once, then copy them into any application, with {company} and {role} filled in for you.",
+    addedIn: 2,
   },
   {
     targets: ["#shop-button"],
     title: "Shop and locker",
-    text: "Spend coins on card skins, celebrations, banners, and themes, with new items every day. Open your loot chests here too.",
+    text: "Spend coins on card skins, celebrations, banners, and themes. New items every day, plus a limited item each week. Open your loot chests here too.",
   },
 ];
+
+/** The steps to show: all of them, or only the ones added after `seenVersion`. */
+export function tourSteps(seenVersion = 0) {
+  return TOUR_STEPS.filter((step) => (step.addedIn ?? 1) > seenVersion);
+}
 
 // Space around the highlighted area, and between it and the step card.
 const SPOTLIGHT_PADDING = 8;
@@ -41,6 +70,9 @@ const SCROLL_TOP_OFFSET = 88;
 
 let overlay = null;
 let stepIndex = 0;
+// The steps of the tour that's open, and whether it's the "What's new" version.
+let steps = TOUR_STEPS;
+let whatsNew = false;
 let onClose = () => {};
 let settleTimer = null;
 
@@ -71,7 +103,7 @@ function position() {
   if (!overlay) return;
   const spotlight = overlay.querySelector(".tour-spotlight");
   const card = overlay.querySelector(".tour-card");
-  const rect = targetRect(TOUR_STEPS[stepIndex]);
+  const rect = targetRect(steps[stepIndex]);
   if (!rect) {
     spotlight.hidden = true;
     card.style.left = `${(window.innerWidth - card.offsetWidth) / 2}px`;
@@ -100,20 +132,20 @@ function position() {
 
 function showStep(index) {
   stepIndex = index;
-  const step = TOUR_STEPS[index];
-  const isLast = index === TOUR_STEPS.length - 1;
-  overlay.querySelector(".tour-count").textContent = `${index + 1} of ${TOUR_STEPS.length}`;
+  const step = steps[index];
+  const isLast = index === steps.length - 1;
+  overlay.querySelector(".tour-count").textContent = `${whatsNew ? "What's new · " : ""}${index + 1} of ${steps.length}`;
   overlay.querySelector(".tour-title").textContent = step.title;
   overlay.querySelector(".tour-text").textContent = step.text;
   overlay.querySelector(".tour-back").disabled = index === 0;
   const nextButton = overlay.querySelector(".tour-next");
-  nextButton.textContent = isLast ? "Start swiping" : "Next";
+  nextButton.textContent = isLast ? (whatsNew ? "Got it" : "Start swiping") : "Next";
 
   // Bring the step into view, then place the spotlight once scrolling settles.
-  const firstTarget = document.querySelector(step.targets[0]);
-  if (firstTarget) {
-    const top = firstTarget.getBoundingClientRect().top + window.scrollY - SCROLL_TOP_OFFSET;
-    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  // Measured from the visible targets only (a step's banner, say, may be hidden).
+  const rect = targetRect(step);
+  if (rect) {
+    window.scrollTo({ top: Math.max(0, rect.top + window.scrollY - SCROLL_TOP_OFFSET), behavior: "smooth" });
   }
   position();
   clearTimeout(settleTimer);
@@ -134,7 +166,7 @@ function closeTour() {
 }
 
 function goTo(index) {
-  if (index >= TOUR_STEPS.length) closeTour();
+  if (index >= steps.length) closeTour();
   else if (index >= 0) showStep(index);
 }
 
@@ -191,11 +223,15 @@ export function isTourOpen() {
 }
 
 /**
- * Starts the tour from the first step. `closed()` runs when it's finished or
- * skipped, so the app can remember the player has seen it.
+ * Starts the tour from its first step: every step, or with `seenVersion` only
+ * the steps added since (a "What's new" tour). `closed()` runs when it's
+ * finished or skipped, so the app can remember the player has seen it.
  */
-export function startTour({ closed = () => {} } = {}) {
+export function startTour({ closed = () => {}, seenVersion = 0 } = {}) {
   if (overlay) return;
+  steps = tourSteps(seenVersion);
+  if (steps.length === 0) return;
+  whatsNew = seenVersion > 0;
   onClose = closed;
   overlay = buildOverlay();
   document.body.append(overlay);

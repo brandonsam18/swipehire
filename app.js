@@ -42,7 +42,7 @@ import { COINS, STREAK_FREEZE, applicationCoins, daysToFreeze, titleName, wallet
 import { renderStats } from "./stats-view.js";
 import { computeStats } from "./stats.js";
 import { applyPalette, setUpThemeToggle } from "./theme.js";
-import { isTourOpen, startTour } from "./tour.js";
+import { TOUR_VERSION, isTourOpen, startTour } from "./tour.js";
 import { WEEKLY_REWARD, timeLeft } from "./weekly.js";
 import {
   hideSplash,
@@ -63,7 +63,9 @@ const STORAGE_KEYS = {
   viewMode: "viewMode",
   playingAsGuest: "playingAsGuest",
   closedNoticesShown: "closedNoticesShown",
+  // Older versions saved only "tourSeen" (true), which means version 1 of the tour.
   tourSeen: "tourSeen",
+  tourVersion: "tourVersion",
   sortMode: "sortMode",
 };
 // Lets the welcome screen fade out before the tour begins.
@@ -1196,28 +1198,33 @@ function playAsGuest() {
 
 // ---------- First-time tour ----------
 
-// Seen in this browser, or (for accounts) on any device.
-function hasSeenTour() {
-  return loadJson(STORAGE_KEYS.tourSeen, false) || Boolean(activity.seen.tourDone);
+// The newest tour version seen, in this browser or (for accounts) on any device; 0 if none.
+function seenTourVersion() {
+  const local = loadJson(STORAGE_KEYS.tourVersion, 0) || (loadJson(STORAGE_KEYS.tourSeen, false) ? 1 : 0);
+  const account = activity.seen.tourVersion ?? (activity.seen.tourDone ? 1 : 0);
+  return Math.max(local, account);
 }
 
 function rememberTourSeen() {
-  saveJson(STORAGE_KEYS.tourSeen, true);
-  if (!activity.seen.tourDone) {
-    activity.seen = { ...activity.seen, tourDone: true };
+  saveJson(STORAGE_KEYS.tourVersion, TOUR_VERSION);
+  if ((activity.seen.tourVersion ?? 0) < TOUR_VERSION) {
+    activity.seen = { ...activity.seen, tourDone: true, tourVersion: TOUR_VERSION };
     saveActivity();
   }
 }
 
-function runTour() {
+// The "?" button replays every step; `seenVersion` limits it to what's new since then.
+function runTour({ seenVersion = 0 } = {}) {
   if (isTourOpen() || isSplashOpen()) return;
   // The tour starts at the swipe deck, which only shows in Discover.
   if (viewMode !== "discover") setViewMode("discover");
-  startTour({ closed: rememberTourSeen });
+  startTour({ closed: rememberTourSeen, seenVersion });
 }
 
+// New players get the whole tour; players who saw an older one get just the new steps.
 function startTourIfNew() {
-  if (!hasSeenTour()) setTimeout(runTour, TOUR_START_DELAY_MS);
+  const seen = seenTourVersion();
+  if (seen < TOUR_VERSION) setTimeout(() => runTour({ seenVersion: seen }), TOUR_START_DELAY_MS);
 }
 
 function selectStatusTab(selectedTab) {
@@ -1281,7 +1288,7 @@ showMoreButton.addEventListener("click", () => {
 });
 document.getElementById("trophies-button").addEventListener("click", () => trophyDialog.showModal());
 document.getElementById("shop-button").addEventListener("click", () => openShop());
-document.getElementById("tour-button").addEventListener("click", runTour);
+document.getElementById("tour-button").addEventListener("click", () => runTour());
 document.getElementById("answers-button").addEventListener("click", () => openAnswers());
 setUpAnswers();
 setUpDetails({ changed: renderUpcoming });
