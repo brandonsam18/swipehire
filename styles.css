@@ -2467,6 +2467,66 @@ kbd {
   text-decoration: underline;
 }
 
+/* Add to calendar */
+
+.calendar-menu {
+  position: relative;
+}
+
+.calendar-toggle {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 0.85rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+/* Hide the default disclosure arrow so the summary looks like a button. */
+.calendar-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.calendar-options {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 5;
+  display: grid;
+  gap: 6px;
+  min-width: 180px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+}
+
+.calendar-options .button {
+  justify-content: flex-start;
+}
+
+.event-calendar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* In the Details panel the menu opens upward-left from its button's right edge. */
+.event-calendar .calendar-options {
+  right: 0;
+}
+
+.upcoming-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.upcoming-row .calendar-toggle {
+  min-height: 38px;
+  padding: 0 10px;
+}
+
 /* Application stages */
 
 .pipeline {

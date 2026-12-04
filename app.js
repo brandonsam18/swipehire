@@ -15,7 +15,7 @@ import { burstConfetti, showToast } from "./celebrate.js";
 import { playCelebration } from "./celebrations.js";
 import { setTextWithCoins } from "./coin-icon.js";
 import { renderDeck, swipeTopCard } from "./deck.js";
-import { openDetails, setUpDetails } from "./details-view.js";
+import { createCalendarMenu, openDetails, setUpDetails } from "./details-view.js";
 import { FIELDS, fieldById, fieldIdOf } from "./fields.js";
 import {
   ACHIEVEMENTS,
@@ -809,7 +809,7 @@ function renderUpcoming() {
       const posting = postingsById.get(postingId);
       const company = posting?.company_name ?? application.company ?? "An application";
       const when = formatEventTime(time);
-      const item = createElement("li");
+      const item = createElement("li", "upcoming-row");
       const button = createElement("button", `upcoming-item${/^(Today|Tomorrow)/.test(when) ? " soon" : ""}`);
       button.type = "button";
       button.disabled = !posting;
@@ -819,7 +819,7 @@ function renderUpcoming() {
         createElement("span", "upcoming-when", when),
       );
       if (posting) button.addEventListener("click", () => openDetails(posting));
-      item.append(button);
+      item.append(button, createCalendarMenu(event, application, { url: posting?.url ?? "", label: "📅" }));
       return item;
     }),
   );

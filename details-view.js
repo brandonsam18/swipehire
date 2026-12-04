@@ -1,13 +1,15 @@
 // The Details panel for one application: notes and dated events (interviews,
 // assessments, follow-ups). Edits save as the player types.
 import { activity, saveActivity } from "./activity.js";
-import { EVENT_TYPES, MAX_NOTES_LENGTH, newEvent } from "./application-details.js";
+import { EVENT_TYPES, MAX_NOTES_LENGTH, eventType, newEvent } from "./application-details.js";
+import { buildIcs, calendarEvent, googleCalendarUrl, icsFileName } from "./calendar.js";
 
 const detailsDialog = document.getElementById("details-dialog");
 const notesInput = document.getElementById("details-notes");
 const eventList = document.getElementById("details-events");
 
 let currentPostingId = null;
+let currentPostingUrl = "";
 let onDetailsChange = () => {};
 
 function createElement(tag, className, text) {
@@ -24,6 +26,53 @@ function currentApplication() {
 function detailsChanged() {
   saveActivity();
   onDetailsChange();
+}
+
+// Saves an .ics file, which Calendar (Mac), Outlook, or the iPhone's Calendar opens to add the event.
+function downloadIcs(details) {
+  const file = new Blob([buildIcs(details)], { type: "text/calendar;charset=utf-8" });
+  const link = createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = icsFileName(details);
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+/**
+ * A small "Add to calendar" menu for one dated event: Apple Calendar or
+ * Outlook (an .ics file), or Google Calendar (opens with the event filled in).
+ * `label` is the menu button's text; a short one fits the Upcoming card.
+ */
+export function createCalendarMenu(event, application, { url = "", label = "📅 Add to calendar" } = {}) {
+  const menu = createElement("details", "calendar-menu");
+  const summary = createElement("summary", "button button-secondary calendar-toggle", label);
+  summary.setAttribute("aria-label", `Add this ${eventType(event.type).name.toLowerCase()} to your calendar`);
+  const options = createElement("div", "calendar-options");
+  const details = () => {
+    const type = eventType(event.type);
+    return calendarEvent({ event, typeName: type.name, typeIcon: type.icon, application, url });
+  };
+
+  const appleButton = createElement("button", "button button-secondary", "Apple / Outlook");
+  appleButton.type = "button";
+  appleButton.addEventListener("click", () => {
+    downloadIcs(details());
+    menu.open = false;
+  });
+  const googleLink = createElement("a", "button button-secondary", "Google Calendar");
+  googleLink.target = "_blank";
+  googleLink.rel = "noopener";
+  // The link is built when it's opened, so it always has the latest date and label.
+  googleLink.addEventListener("click", () => {
+    googleLink.href = googleCalendarUrl(details());
+    menu.open = false;
+  });
+  googleLink.href = googleCalendarUrl(details());
+  options.append(appleButton, googleLink);
+  menu.append(summary, options);
+  return menu;
 }
 
 function createEventRow(event) {
@@ -43,10 +92,17 @@ function createEventRow(event) {
   timeInput.type = "datetime-local";
   timeInput.value = event.at;
   timeInput.setAttribute("aria-label", "Date and time");
+  // The calendar menu shows once the date has a day and time.
+  const calendarSlot = createElement("div", "event-calendar");
+  const updateCalendar = () => {
+    calendarSlot.replaceChildren(...(event.at ? [createCalendarMenu(event, application, { url: currentPostingUrl })] : []));
+  };
   timeInput.addEventListener("change", () => {
     event.at = timeInput.value;
+    updateCalendar();
     detailsChanged();
   });
+  updateCalendar();
 
   const labelInput = createElement("input", "event-label");
   labelInput.type = "text";
@@ -70,7 +126,7 @@ function createEventRow(event) {
 
   const topLine = createElement("div", "event-top");
   topLine.append(typeSelect, timeInput, deleteButton);
-  row.append(topLine, labelInput);
+  row.append(topLine, labelInput, calendarSlot);
   return row;
 }
 
@@ -91,6 +147,7 @@ export function openDetails(posting) {
   const application = activity.applied[posting.id];
   if (!application) return;
   currentPostingId = posting.id;
+  currentPostingUrl = posting.url ?? "";
   application.company = posting.company_name;
   application.title = posting.title;
   application.events ??= [];
