@@ -72,11 +72,16 @@ export function htmlToText(html) {
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li|ul|ol|h[1-6]|section)>/gi, "\n")
     .replace(/<[^>]+>/g, "");
-  return decodeEntities(text)
-    .replace(/[ \t ]+/g, " ")
+  return tidyText(decodeEntities(text));
+}
+
+// Single spaces (including non-breaking ones), no blank-looking lines made of
+// spaces, at most one empty line in a row, and bullets on consecutive lines.
+function tidyText(text) {
+  return text
+    .replace(/[ \t\u00a0]+/g, " ")
     .replace(/ *\n */g, "\n")
     .replace(/\n{3,}/g, "\n\n")
-    // Bullets sit on consecutive lines, without blank lines between them.
     .replace(/\n+• /g, "\n• ")
     .trim();
 }
@@ -86,14 +91,12 @@ export function descriptionFromResponse(source, body) {
   if (source.kind === "greenhouse") return htmlToText(body.content ?? "");
   if (source.kind === "lever") {
     const lists = (body.lists ?? []).map((list) => `${list.text}\n${htmlToText(list.content ?? "")}`);
-    return [body.descriptionPlain ?? htmlToText(body.description ?? ""), ...lists, body.additionalPlain ?? ""]
-      .filter(Boolean)
-      .join("\n\n")
-      .trim();
+    const parts = [body.descriptionPlain ?? htmlToText(body.description ?? ""), ...lists, body.additionalPlain ?? ""];
+    return tidyText(parts.filter(Boolean).join("\n\n"));
   }
   if (source.kind === "ashby") {
     const job = (body.jobs ?? []).find((candidate) => candidate.id === source.jobId);
-    return job ? (job.descriptionPlain ?? htmlToText(job.descriptionHtml ?? "")).trim() : "";
+    return job ? tidyText(job.descriptionPlain ?? htmlToText(job.descriptionHtml ?? "")) : "";
   }
   return "";
 }

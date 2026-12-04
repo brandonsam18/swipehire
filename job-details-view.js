@@ -1,0 +1,148 @@
+// The Job details panel: everything SwipeHire knows about a posting, plus its
+// description when one is available (a short Adzuna preview, or the full text
+// from a Greenhouse, Lever, or Ashby job board), with Apply, Save, and Answers.
+import { descriptionFromResponse, descriptionShard, liveDescriptionSource, shardFileName } from "./job-details.js";
+
+const DESCRIPTIONS_URL = "https://raw.githubusercontent.com/brandonsam18/swipehire/main/data/descriptions";
+const REQUEST_TIMEOUT_MS = 8000;
+
+const dialog = document.getElementById("job-dialog");
+const descriptionBox = document.getElementById("job-description");
+const descriptionNote = document.getElementById("job-description-note");
+
+// Loaded shards and descriptions are kept for the visit, so reopening is instant.
+const shardCache = new Map();
+const descriptionCache = new Map();
+let helpers = null;
+let currentPosting = null;
+
+function createElement(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+async function fetchJson(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function adzunaDescription(posting) {
+  const shard = descriptionShard(posting.id);
+  if (!shardCache.has(shard)) {
+    shardCache.set(shard, fetchJson(`${DESCRIPTIONS_URL}/${shardFileName(shard)}`).catch((error) => {
+      shardCache.delete(shard);
+      throw error;
+    }));
+  }
+  return (await shardCache.get(shard))[posting.id] ?? "";
+}
+
+/**
+ * The posting's description and where it came from: { text, source }, with
+ * source "adzuna", "live", or "none". Throws if a source couldn't be reached.
+ */
+async function loadDescription(posting) {
+  if (descriptionCache.has(posting.id)) return descriptionCache.get(posting.id);
+  let result = { text: "", source: "none" };
+  if (posting.source === "adzuna") {
+    result = { text: await adzunaDescription(posting), source: "adzuna" };
+  } else {
+    const live = liveDescriptionSource(posting.url);
+    if (live) result = { text: descriptionFromResponse(live, await fetchJson(live.url)), source: "live" };
+  }
+  descriptionCache.set(posting.id, result);
+  return result;
+}
+
+function showDescription(posting, { text, source }) {
+  descriptionBox.textContent = text;
+  descriptionBox.hidden = !text;
+  if (!text) {
+    const notes = {
+      none: `${posting.company_name}'s job site doesn't share descriptions with other apps. Tap Apply to read it there.`,
+      adzuna: "There's no preview saved for this posting yet (newer postings have one). Tap Apply to read it on the company's site.",
+      live: "No description was found for this posting. Tap Apply to read it on the company's site.",
+    };
+    descriptionNote.textContent = notes[source];
+  } else {
+    descriptionNote.textContent =
+      source === "adzuna"
+        ? "A short preview from Adzuna. Tap Apply for the full description."
+        : `From ${posting.company_name}'s job board.`;
+  }
+}
+
+async function renderDescription(posting) {
+  descriptionBox.hidden = true;
+  descriptionNote.textContent = "Loading the description…";
+  try {
+    const result = await loadDescription(posting);
+    if (currentPosting === posting) showDescription(posting, result);
+  } catch {
+    if (currentPosting !== posting) return;
+    descriptionNote.textContent = "Couldn't load the description. Check your connection, or tap Apply to read it on the company's site.";
+  }
+}
+
+function renderActions(posting) {
+  const actions = document.getElementById("job-actions");
+  const saveButton = createElement("button", "button button-secondary", helpers.isSaved(posting) ? "★ Saved" : "☆ Save");
+  saveButton.type = "button";
+  saveButton.addEventListener("click", () => {
+    helpers.toggleSaved(posting);
+    renderActions(posting);
+  });
+  const answersButton = createElement("button", "button button-secondary", "📋 Answers");
+  answersButton.type = "button";
+  answersButton.addEventListener("click", () => {
+    dialog.close();
+    helpers.openAnswers(posting);
+  });
+  const apply = posting.active
+    ? helpers.createApplyLink(posting, "button applied-button")
+    : createElement("span", "button button-secondary closed-label", "Posting closed");
+  actions.replaceChildren(apply, saveButton, answersButton);
+}
+
+/** Opens the Job details panel for a posting. */
+export function openJobDetails(posting) {
+  currentPosting = posting;
+  document.getElementById("job-company").textContent = posting.company_name;
+  document.getElementById("job-title").textContent = posting.title;
+  document.getElementById("job-tags").replaceChildren(helpers.createTags(posting));
+  // "Posted today" / "Posted yesterday", but dates keep their capital: "Posted Apr 13".
+  const age = helpers.formatPostedAge(posting);
+  document.getElementById("job-posted").textContent = `Posted ${/^(Today|Yesterday)$/.test(age) ? age.toLowerCase() : age}`;
+  renderActions(posting);
+  dialog.showModal();
+  renderDescription(posting);
+}
+
+/** A button that opens a posting's details, for cards and list items. */
+export function createJobDetailsButton(posting, text = "ℹ️") {
+  const button = createElement("button", "button button-secondary job-details-button", text);
+  button.type = "button";
+  button.title = "Job details";
+  button.setAttribute("aria-label", `Job details for ${posting.title} at ${posting.company_name}`);
+  button.addEventListener("click", () => openJobDetails(posting));
+  return button;
+}
+
+/** Wires up the panel with the app's own pieces (tags, Apply link, saving, Answers). */
+export function setUpJobDetails(appHelpers) {
+  helpers = appHelpers;
+  document.getElementById("job-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+}
+

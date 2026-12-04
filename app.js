@@ -31,6 +31,7 @@ import {
   withStage,
 } from "./game.js";
 import { itemById } from "./items.js";
+import { createJobDetailsButton, openJobDetails, setUpJobDetails } from "./job-details-view.js";
 import { METRO_AREAS, STATE_NAMES, isRemoteUs, metroIdOf, stateCodeOf } from "./locations.js";
 import { guessCompanyDomain, logoUrl } from "./logos.js";
 import { followUpNudges, withFollowUp, withRemindersOff, withSnooze } from "./nudges.js";
@@ -108,6 +109,7 @@ const shopDialog = document.getElementById("shop-dialog");
 const answersDialog = document.getElementById("answers-dialog");
 const detailsDialog = document.getElementById("details-dialog");
 const resumeDialog = document.getElementById("resume-dialog");
+const jobDialog = document.getElementById("job-dialog");
 const sortSelect = document.getElementById("sort-select");
 const playerBanner = document.getElementById("player-banner");
 const accountButton = document.getElementById("account-button");
@@ -588,9 +590,9 @@ function buildDeckCardContent(posting) {
   header.append(createAvatar(posting), company);
 
   const footer = createElement("div", "deck-card-footer");
-  footer.append(createApplyLink(posting, "button button-secondary"), createAnswersButton(posting));
+  footer.append(createApplyLink(posting, "button button-secondary"), createJobDetailsButton(posting), createAnswersButton(posting));
 
-  content.append(header, createElement("h2", "deck-card-title", posting.title), createTags(posting), footer);
+  content.append(header, createJobTitle("h2", "deck-card-title", posting), createTags(posting), footer);
   return content;
 }
 
@@ -682,7 +684,7 @@ function createPostingItem(posting) {
   const tags = createTags(posting);
   if (isClosed) tags.prepend(createTag("🔒 Closed", "tag-closed"));
   const info = createElement("div", "posting-info");
-  info.append(createElement("p", "company", posting.company_name), createElement("h2", "title", posting.title), tags);
+  info.append(createElement("p", "company", posting.company_name), createJobTitle("h2", "title", posting), tags);
 
   const saveButton = createElement("button", "button button-secondary save-button", isSaved ? "★" : "☆");
   saveButton.type = "button";
@@ -709,12 +711,31 @@ function createPostingItem(posting) {
   const applyControl = isClosed
     ? createElement("span", "button button-secondary closed-label", "Posting closed")
     : createApplyLink(posting, "button button-secondary");
-  buttons.append(applyControl, createAnswersButton(posting), saveButton, appliedButton);
+  buttons.append(applyControl, createJobDetailsButton(posting), createAnswersButton(posting), saveButton, appliedButton);
   const actions = createElement("div", "posting-actions");
   actions.append(createElement("span", "posted", formatPostedAge(posting)), buttons);
 
   item.append(createAvatar(posting), info, actions);
   return item;
+}
+
+// A job title that opens the posting's details when tapped or when Enter or Space is
+// pressed on it. It's text acting as a button (role="button"), so long titles still
+// get the card's three-line limit, and the deck doesn't start a drag from it.
+function createJobTitle(tag, className, posting) {
+  const heading = createElement(tag, className);
+  const title = createElement("span", "title-button", posting.title);
+  title.setAttribute("role", "button");
+  title.tabIndex = 0;
+  title.title = "Job details";
+  title.addEventListener("click", () => openJobDetails(posting));
+  title.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    openJobDetails(posting);
+  });
+  heading.append(title);
+  return heading;
 }
 
 // Opens the Answers panel with {company} and {role} filled in for this posting.
@@ -1252,6 +1273,7 @@ function handleKeyDown(event) {
     answersDialog.open ||
     detailsDialog.open ||
     resumeDialog.open ||
+    jobDialog.open ||
     accountDialog.open ||
     isTourOpen();
   if (!direction || viewMode !== "discover" || dialogOpen || isSplashOpen()) return;
@@ -1292,6 +1314,16 @@ document.getElementById("tour-button").addEventListener("click", () => runTour()
 document.getElementById("answers-button").addEventListener("click", () => openAnswers());
 setUpAnswers();
 setUpDetails({ changed: renderUpcoming });
+setUpJobDetails({
+  createTags,
+  createApplyLink,
+  formatPostedAge,
+  isSaved: (posting) => posting.id in savedPostings,
+  toggleSaved,
+  openAnswers,
+});
+// Applying or saving from the panel changes the cards behind it.
+jobDialog.addEventListener("close", render);
 setUpResume({
   changed: () => {
     clearMatches();

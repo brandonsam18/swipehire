@@ -44,7 +44,7 @@ function enableDragging(card, onRelease) {
 
   card.addEventListener("pointerdown", (event) => {
     // Let links and buttons on the card work normally.
-    if (event.target.closest("a, button") || isFlying) return;
+    if (event.target.closest('a, button, [role="button"]') || isFlying) return;
     start = { x: event.clientX, y: event.clientY };
     card.setPointerCapture(event.pointerId);
     card.classList.add("dragging");

@@ -452,6 +452,26 @@
       </div>
     </dialog>
 
+    <dialog id="job-dialog" class="trophy-dialog job-dialog" aria-labelledby="job-title">
+      <div class="dialog-header">
+        <div>
+          <p id="job-company" class="job-company"></p>
+          <h2 id="job-title" class="job-title"></h2>
+        </div>
+        <button id="job-close" class="icon-button" type="button" aria-label="Close job details">✕</button>
+      </div>
+      <div id="job-tags" class="job-tags"></div>
+      <p id="job-posted" class="job-posted"></p>
+
+      <section class="shop-section" aria-labelledby="job-description-heading">
+        <h3 id="job-description-heading" class="shop-section-title">Description</h3>
+        <p id="job-description-note" class="answers-warning" aria-live="polite"></p>
+        <div id="job-description" class="job-description" hidden></div>
+      </section>
+
+      <div id="job-actions" class="job-actions"></div>
+    </dialog>
+
     <dialog id="account-dialog" class="trophy-dialog account-dialog" aria-labelledby="account-heading">
       <div class="dialog-header">
         <h2 id="account-heading">Your account</h2>

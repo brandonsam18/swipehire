@@ -57,3 +57,8 @@ test("the daily fetch saves Adzuna's short description, keeping older ones for o
   const all = Object.assign({}, ...descriptionShards(postings, previous, fresh));
   assert.deepEqual(all, { "adzuna-1": "old one", "adzuna-2": "new two" });
 });
+
+test("plain-text descriptions are tidied: no lines of only spaces, no runs of blank lines", () => {
+  const lever = descriptionFromResponse({ kind: "lever" }, { descriptionPlain: "A World-Changing Company\n \nPalantir builds  software.\n\n\n\nApply now" });
+  assert.equal(lever, "A World-Changing Company\n\nPalantir builds software.\n\nApply now");
+});
