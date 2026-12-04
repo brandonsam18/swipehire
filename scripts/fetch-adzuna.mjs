@@ -8,9 +8,12 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ADZUNA_CATEGORIES } from "../fields.js";
+import { DESCRIPTION_SHARDS, MAX_SAVED_DESCRIPTION, descriptionShard, shardFileName } from "../job-details.js";
 import { STATE_NAMES } from "../locations.js";
 
 const OUTPUT_FILE = "data/adzuna-internships.json";
+// Descriptions are split into small files by posting id (see job-details.js).
+const DESCRIPTIONS_DIR = "data/descriptions";
 const API_URL = "https://api.adzuna.com/v1/api/jobs/us/search";
 // Adzuna's catch-all for entry-level jobs; its internships are sorted into fields by title.
 const EXTRA_CATEGORIES = ["graduate-jobs"];
@@ -52,6 +55,38 @@ function locationOf(area) {
   const stateCode = STATE_CODES_BY_NAME[stateName];
   if (city && stateCode) return `${city}, ${stateCode}`;
   return stateName ?? "United States";
+}
+
+/** Adzuna's short description of a job, as plain text, or "". */
+export function descriptionFromAdzunaJob(job) {
+  return plainText(job.description ?? "").slice(0, MAX_SAVED_DESCRIPTION);
+}
+
+/**
+ * Splits descriptions into shards, keeping only open postings'. `previous` and
+ * `fresh` map posting id -> description; fresh ones replace older ones.
+ */
+export function descriptionShards(postings, previous, fresh) {
+  const shards = Array.from({ length: DESCRIPTION_SHARDS }, () => ({}));
+  for (const posting of postings) {
+    if (!posting.active) continue;
+    const description = fresh.get(posting.id) ?? previous.get(posting.id);
+    if (description) shards[descriptionShard(posting.id)][posting.id] = description;
+  }
+  return shards;
+}
+
+async function readPreviousDescriptions() {
+  const descriptions = new Map();
+  for (let shard = 0; shard < DESCRIPTION_SHARDS; shard++) {
+    try {
+      const saved = JSON.parse(await readFile(`${DESCRIPTIONS_DIR}/${shardFileName(shard)}`, "utf8"));
+      for (const [id, description] of Object.entries(saved)) descriptions.set(id, description);
+    } catch {
+      // No shard yet (the first run, or a shard with nothing in it).
+    }
+  }
+  return descriptions;
 }
 
 /** One Adzuna job as a SwipeHire posting, or null if it isn't an internship. */
@@ -140,6 +175,7 @@ async function main() {
   const credentials = { app_id: ADZUNA_APP_ID, app_key: ADZUNA_APP_KEY };
   const nowSeconds = Math.floor(Date.now() / 1000);
   const fetched = [];
+  const freshDescriptions = new Map();
   const cutoffs = new Map();
 
   const failedCategories = [];
@@ -157,10 +193,15 @@ async function main() {
         break;
       }
       await wait(DELAY_BETWEEN_REQUESTS_MS);
-      const postings = jobs.map((job) => postingFromAdzunaJob(job, nowSeconds)).filter(Boolean);
-      fetched.push(...postings);
+      for (const job of jobs) {
+        const posting = postingFromAdzunaJob(job, nowSeconds);
+        if (!posting) continue;
+        fetched.push(posting);
+        const description = descriptionFromAdzunaJob(job);
+        if (description) freshDescriptions.set(posting.id, description);
+      }
       if (jobs.length < RESULTS_PER_PAGE) break;
-      if (page === MAX_PAGES_PER_CATEGORY) {
+      if (page === MAX_PAGES_PER_CATEGORY && jobs.length > 0) {
         const oldestFetched = Math.min(...jobs.map((job) => Date.parse(job.created) / 1000).filter(Number.isFinite));
         cutoffs.set(category, oldestFetched);
       }
@@ -174,6 +215,14 @@ async function main() {
   await writeFile(OUTPUT_FILE, `${JSON.stringify(postings)}\n`);
   const openCount = postings.filter((posting) => posting.active).length;
   console.log(`Wrote ${postings.length} postings (${openCount} open) to ${OUTPUT_FILE}.`);
+
+  const shards = descriptionShards(postings, await readPreviousDescriptions(), freshDescriptions);
+  await mkdir(DESCRIPTIONS_DIR, { recursive: true });
+  for (const [shard, descriptions] of shards.entries()) {
+    await writeFile(`${DESCRIPTIONS_DIR}/${shardFileName(shard)}`, `${JSON.stringify(descriptions)}\n`);
+  }
+  const described = shards.reduce((total, shard) => total + Object.keys(shard).length, 0);
+  console.log(`Wrote descriptions for ${described} open postings to ${DESCRIPTIONS_DIR}.`);
   if (failedCategories.length > 0) console.warn(`Skipped after server errors: ${failedCategories.join(", ")}`);
 }
 
