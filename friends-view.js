@@ -1,7 +1,18 @@
-// The Friends tab: nickname and friend code, adding friends, requests, and the
-// leaderboard. Also keeps the player's score card (what friends see) up to date.
+// The Friends tab: nickname and friend code, adding friends, requests, friend
+// challenges, and the leaderboard. Also keeps the player's score card (what
+// friends see) and their side of each challenge up to date.
 import { copyText } from "./answers-view.js";
 import { showToast } from "./celebrate.js";
+import {
+  CHALLENGE_GOALS,
+  STALE_CHALLENGE_DAYS,
+  challengeOutcome,
+  challengeProgress,
+  challengeRecord,
+  otherSide,
+  resultMessage,
+  sideOf,
+} from "./challenges.js";
 import {
   LEADERBOARD_SORTS,
   MAX_FRIENDS,
@@ -13,17 +24,23 @@ import {
   suggestedNickname,
 } from "./friends.js";
 import {
+  acceptChallenge,
   acceptRequest,
   claimFriendCode,
+  deleteChallenge,
   deleteRequest,
   incomingRequests,
   loadFriendCards,
   loadMyCard,
+  myChallenges,
   outgoingRequests,
   playerForCode,
   saveMyCard,
+  sendChallenge,
   sendFriendRequest,
+  updateMyChallengeSide,
 } from "./friends-api.js";
+import { weekEnd, weekKey } from "./weekly.js";
 
 // Waits for a pause in play before sharing new scores, so a burst of swipes is one save.
 const PUBLISH_DELAY_MS = 3000;
@@ -38,6 +55,9 @@ let cardLoaded = false;
 let friendCards = [];
 let incoming = [];
 let pendingSent = [];
+// Challenges this player hasn't finished with yet, and the friend whose goal picker is open.
+let challenges = [];
+let challengePickerFor = null;
 let sortId = "week";
 let status = "idle"; // "idle", "loading", "ready", or "error"
 let errorMessage = "";
@@ -103,6 +123,7 @@ async function refresh() {
     friendCards = cards.filter((friend) => friends.includes(friend.id));
     incoming = received.filter((request) => request.status === "pending" && !friends.includes(request.from));
     pendingSent = sent.filter((request) => request.status === "pending");
+    await syncChallenges();
     status = "ready";
   } catch (error) {
     status = "error";
@@ -180,6 +201,73 @@ async function removeFriend(friend) {
   if (!window.confirm(`Remove ${friend.nickname} from your friends? You'll stop seeing each other on the leaderboard.`)) return;
   myCard = { ...myCard, friends: myCard.friends.filter((id) => id !== friend.id) };
   await saveMyCard(user.uid, myCard);
+  await refresh();
+}
+
+// ---------- Challenges ----------
+
+function nameFor(challenge, side) {
+  const id = challenge[side];
+  if (id === user.uid) return myCard.nickname;
+  return friendCards.find((friend) => friend.id === id)?.nickname ?? challenge[`${side}Name`] ?? "Your friend";
+}
+
+/**
+ * Brings every challenge up to date: writes this player's progress in active
+ * ones, records finished ones (paying their coins), and clears challenges both
+ * players are done with.
+ */
+async function syncChallenges() {
+  const now = new Date();
+  const current = [];
+  for (const challenge of await myChallenges(user.uid)) {
+    const side = sideOf(challenge, user.uid);
+    const other = otherSide(side);
+    if (challenge.status === "active" && !challenge[`${side}Seen`]) {
+      const mine = challengeProgress(app.applications(), challenge);
+      if ((challenge[`${side}Count`] ?? 0) !== mine.count || (challenge[`${side}ReachedAt`] ?? null) !== mine.reachedAt) {
+        const fields = { [`${side}Count`]: mine.count, [`${side}ReachedAt`]: mine.reachedAt };
+        await updateMyChallengeSide(challenge.id, fields);
+        Object.assign(challenge, fields);
+      }
+      const { over, outcome } = challengeOutcome(challenge, side, now);
+      if (over) {
+        app.recordChallenge(challengeRecord(challenge, side, outcome, nameFor(challenge, other)));
+        await updateMyChallengeSide(challenge.id, { [`${side}Seen`]: true });
+        challenge[`${side}Seen`] = true;
+      }
+    }
+    if (challenge[`${side}Seen`]) {
+      const stale = now - new Date(challenge.acceptedAt) > STALE_CHALLENGE_DAYS * 24 * 60 * 60 * 1000;
+      if (challenge[`${other}Seen`] || stale) await deleteChallenge(challenge.id).catch(() => {});
+      else current.push(challenge);
+      continue;
+    }
+    current.push(challenge);
+  }
+  challenges = current;
+}
+
+/** The challenge between this player and a friend, if there is one. */
+function challengeWith(friendId) {
+  return challenges.find((challenge) => challenge.from === friendId || challenge.to === friendId);
+}
+
+async function startChallenge(friend, goal) {
+  challengePickerFor = null;
+  const sent = await sendChallenge(user.uid, friend.id, myCard.nickname, goal);
+  showToast(sent ? `⚔️ Challenge sent! ${friend.nickname} needs to accept it.` : `You and ${friend.nickname} already have a challenge going.`, "info");
+  await refresh();
+}
+
+async function acceptChallengeFrom(challenge) {
+  await acceptChallenge(challenge.id, weekKey(new Date()), myCard.nickname);
+  showToast(`⚔️ Race on! First to ${challenge.goal} applications wins.`, "trophy");
+  await refresh();
+}
+
+async function dropChallenge(challenge) {
+  await deleteChallenge(challenge.id);
   await refresh();
 }
 
@@ -290,6 +378,88 @@ function renderRequests() {
   return card("Requests", list);
 }
 
+function progressBar(label, count, goal, isYou) {
+  const row = createElement("div", `challenge-player${isYou ? " you" : ""}`);
+  const bar = createElement("div", "challenge-bar");
+  const fill = createElement("div", "challenge-bar-fill");
+  fill.style.width = `${Math.min(100, (count / goal) * 100)}%`;
+  bar.append(fill);
+  bar.setAttribute("role", "progressbar");
+  bar.setAttribute("aria-label", `${label}: ${count} of ${goal}`);
+  bar.setAttribute("aria-valuemin", "0");
+  bar.setAttribute("aria-valuemax", String(goal));
+  bar.setAttribute("aria-valuenow", String(Math.min(count, goal)));
+  row.append(createElement("span", "challenge-player-name", label), bar, createElement("span", "challenge-player-count", `${Math.min(count, goal)}/${goal}`));
+  return row;
+}
+
+function endsText(key) {
+  const lastDay = weekEnd(key);
+  lastDay.setDate(lastDay.getDate() - 1);
+  return `ends ${lastDay.toLocaleDateString(undefined, { weekday: "long" })} night, ${lastDay.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+}
+
+function renderChallenge(challenge) {
+  const side = sideOf(challenge, user.uid);
+  const other = otherSide(side);
+  const theirName = nameFor(challenge, other);
+  const item = createElement("li", "challenge");
+  if (challenge.status === "pending" && side === "to") {
+    item.append(
+      createElement("p", "challenge-text", `⚔️ ${theirName} challenges you: first to ${challenge.goal} applications this week wins.`),
+      button("Accept", act(() => acceptChallengeFrom(challenge)), "button applied-button"),
+      button("Decline", act(() => dropChallenge(challenge))),
+    );
+  } else if (challenge.status === "pending") {
+    item.append(
+      createElement("p", "challenge-text", `Waiting for ${theirName} to accept your race to ${challenge.goal}…`),
+      button("Cancel", act(() => dropChallenge(challenge))),
+    );
+  } else {
+    // My count comes straight from my own applications, so it's never behind.
+    const mine = challengeProgress(app.applications(), challenge).count;
+    item.append(
+      createElement("p", "challenge-text", `Race to ${challenge.goal} with ${theirName} · ${endsText(challenge.weekKey)}`),
+      progressBar("You", mine, challenge.goal, true),
+      progressBar(theirName, challenge[`${other}Count`] ?? 0, challenge.goal, false),
+    );
+  }
+  return item;
+}
+
+function renderChallenges() {
+  // Finished ones this player has seen are kept only to block a new race until the other player sees it too.
+  const shown = challenges.filter((challenge) => !challenge[`${sideOf(challenge, user.uid)}Seen`]);
+  if (friendCards.length === 0 && shown.length === 0) return null;
+  const children = [];
+  if (shown.length > 0) {
+    const list = createElement("ul", "challenges");
+    list.append(...shown.map(renderChallenge));
+    children.push(list);
+  } else {
+    children.push(createElement("p", "stats-card-subtitle", "Tap ⚔️ next to a friend on the leaderboard to race them. Winner gets 150 coins."));
+  }
+  const results = app.challengeResults().slice(-3).reverse();
+  if (results.length > 0) {
+    const list = createElement("ul", "challenge-results");
+    list.setAttribute("aria-label", "Recent results");
+    for (const record of results) list.append(createElement("li", `challenge-result ${record.outcome}`, resultMessage(record)));
+    children.push(list);
+  }
+  return card("⚔️ Challenges", ...children);
+}
+
+function challengePicker(friend) {
+  const item = createElement("li", "challenge-picker");
+  item.append(createElement("span", "", `Race ${friend.nickname}: first to`));
+  for (const goal of CHALLENGE_GOALS) item.append(button(String(goal), act(() => startChallenge(friend, goal)), "pipeline-chip"));
+  item.append(createElement("span", "", "applications this week"), button("Cancel", () => {
+    challengePickerFor = null;
+    render();
+  }));
+  return item;
+}
+
 function renderLeaderboard() {
   const you = { ...app.currentScores(), id: user.uid, isYou: true, nickname: myCard.nickname };
   const rows = rankLeaderboard([you, ...friendCards], sortId);
@@ -310,11 +480,25 @@ function renderLeaderboard() {
     if (row.title) name.append(createElement("span", "leaderboard-title", `“${row.title}”`));
     item.append(createElement("span", "leaderboard-rank", row.medal || `#${row.rank}`), name, createElement("span", "leaderboard-score", `${row.score.toLocaleString()} ${row.unit}`));
     if (!row.isYou) {
+      const existing = challengeWith(row.id);
+      const fight = button("⚔️", () => {
+        challengePickerFor = challengePickerFor === row.id ? null : row.id;
+        render();
+      }, "icon-button leaderboard-challenge");
+      fight.disabled = Boolean(existing);
+      const waitingToSee = existing?.[`${sideOf(existing, user.uid)}Seen`];
+      fight.title = !existing
+        ? `Challenge ${row.nickname}`
+        : waitingToSee
+          ? `${row.nickname} hasn't seen your last race yet`
+          : `You already have a challenge with ${row.nickname}`;
+      fight.setAttribute("aria-label", fight.title);
       const remove = button("✕", act(() => removeFriend(row)), "icon-button leaderboard-remove");
       remove.setAttribute("aria-label", `Remove ${row.nickname} from friends`);
-      item.append(remove);
+      item.append(fight, remove);
     }
     list.append(item);
+    if (!row.isYou && challengePickerFor === row.id && !challengeWith(row.id)) list.append(challengePicker(row));
   }
   const children = [tabs, list];
   if (friendCards.length === 0) children.push(createElement("p", "stats-card-subtitle", "Just you so far. Share your code to add friends!"));
@@ -343,7 +527,7 @@ function render() {
     renderSetUp();
     return;
   }
-  content.replaceChildren(...[renderYou(), renderAddFriend(), renderRequests(), renderLeaderboard()].filter(Boolean));
+  content.replaceChildren(...[renderYou(), renderAddFriend(), renderRequests(), renderChallenges(), renderLeaderboard()].filter(Boolean));
 }
 
 // ---------- Connecting to the app ----------
@@ -362,13 +546,16 @@ export function setFriendsUser(nextUser) {
   friendCards = [];
   incoming = [];
   pendingSent = [];
+  challenges = [];
+  challengePickerFor = null;
   status = "idle";
   clearTimeout(publishTimer);
 }
 
 /**
- * Shares the player's latest scores with friends, shortly after they change.
- * Only for players who set up friends; unchanged scores aren't re-saved.
+ * Shares the player's latest scores with friends, shortly after they change,
+ * and updates their side of any challenge. Only for players who set up
+ * friends; unchanged scores aren't re-saved.
  */
 export function publishScores() {
   if (!user) return;
@@ -381,9 +568,13 @@ export function publishScores() {
       }
       if (!myCard) return;
       const next = { ...myCard, ...app.currentScores() };
-      if (!cardChanged(myCard, next)) return;
-      myCard = next;
-      await saveMyCard(user.uid, myCard);
+      if (cardChanged(myCard, next)) {
+        myCard = next;
+        await saveMyCard(user.uid, myCard);
+      }
+      await syncChallenges();
+      // Redraw only if the tab is showing, so nothing being typed there is lost.
+      if (!content.closest("[hidden]")) render();
     } catch {
       // Tried again after the next change; friends just see slightly older scores.
     }
@@ -392,8 +583,10 @@ export function publishScores() {
 
 /**
  * Wires up the tab. `currentScores()` returns the player's scores (level, XP,
- * streaks, this week's count, title) in score-card form; `showLogin()` opens
- * the log-in screen.
+ * streaks, this week's count, title) in score-card form; `applications()` the
+ * player's applications ({ at }); `recordChallenge(record)` saves a finished
+ * challenge to the wallet (once per challenge); `challengeResults()` lists
+ * saved ones; `showLogin()` opens the log-in screen.
  */
 export function setUpFriends(appHooks) {
   app = appHooks;

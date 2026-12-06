@@ -73,5 +73,56 @@ service cloud.firestore {
         && request.resource.data.status == "accepted";
       allow delete: if signedIn() && request.auth.uid in [resource.data.from, resource.data.to];
     }
+
+    // Friend challenges: a race between two friends to a number of applications
+    // this week. Only the two players can see it. Only a friend can send one (the
+    // sender must be on the receiver's friends list), and only one at a time per pair.
+    // The receiver accepts it; after that each player writes only their own count.
+    match /challenges/{challengeId} {
+      allow read: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["from", "to", "fromName", "goal", "status", "createdAt"])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to != request.auth.uid
+        && challengeId == request.resource.data.from + "_" + request.resource.data.to
+        && request.resource.data.status == "pending"
+        && request.resource.data.goal in [5, 10, 15]
+        && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 24
+        && request.auth.uid in get(/databases/$(database)/documents/profiles/$(request.resource.data.to)).data.friends
+        && !exists(/databases/$(database)/documents/challenges/$(request.resource.data.to + "_" + request.auth.uid));
+      allow update: if signedIn() && (acceptChallenge() || reportProgress("from") || reportProgress("to"));
+      // Pending ones can be declined or cancelled. Finished ones are cleared once both
+      // players have seen the result, or by a player who saw it after 14 days.
+      allow delete: if signedIn() && request.auth.uid in [resource.data.from, resource.data.to] && (
+        resource.data.status == "pending"
+        || (resource.data.get("fromSeen", false) == true && resource.data.get("toSeen", false) == true)
+        || (resource.data.get(seenField(), false) == true && request.time > resource.data.acceptedAt + duration.value(14, "d")));
+    }
+
+    function seenField() {
+      return request.auth.uid == resource.data.from ? "fromSeen" : "toSeen";
+    }
+
+    function acceptChallenge() {
+      return request.auth.uid == resource.data.to
+        && resource.data.status == "pending"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "weekKey", "acceptedAt", "toName"])
+        && request.resource.data.status == "active"
+        && request.resource.data.toName is string && request.resource.data.toName.size() <= 24
+        && request.resource.data.weekKey is string && request.resource.data.weekKey.size() == 10
+        && request.resource.data.acceptedAt == request.time;
+    }
+
+    // A player updating their own side of an active challenge: count, when they
+    // reached the goal, and whether they've seen the result.
+    function reportProgress(side) {
+      return request.auth.uid == resource.data[side]
+        && resource.data.status == "active"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([side + "Count", side + "ReachedAt", side + "Seen"])
+        && request.resource.data.get(side + "Count", 0) is int
+        && request.resource.data.get(side + "Count", 0) >= 0 && request.resource.data.get(side + "Count", 0) <= 1000
+        && (request.resource.data.get(side + "ReachedAt", null) == null || request.resource.data.get(side + "ReachedAt", null) is string)
+        && request.resource.data.get(side + "Seen", false) is bool;
+    }
   }
 }

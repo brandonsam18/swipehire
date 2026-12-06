@@ -109,6 +109,7 @@ function mergeActivity(account, guest) {
     purchases: [...accountWallet.purchases, ...guestWallet.purchases],
     chests: [...accountWallet.chests, ...guestWallet.chests],
     freezesUsed: [...new Set([...accountWallet.freezesUsed, ...guestWallet.freezesUsed])],
+    challenges: accountWallet.challenges,
   };
   merged.answers = account.answers ? mergeAnswers(account.answers, guest.answers) : guest.answers;
   // The account's resume wins; a guest resume fills in only if the account has none.

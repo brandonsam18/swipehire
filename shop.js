@@ -1,8 +1,10 @@
 // Coins, buying, loot chests, and equipping. Like XP, coins earned are worked
 // out from the player's activity, so un-marking an application takes its coins
 // back. The wallet only records what the player did with them: purchases,
-// opened chests (with their prize), streak freezes used, and what's equipped.
+// opened chests (with their prize), streak freezes used, finished friend
+// challenges, and what's equipped.
 // The items themselves are listed in items.js.
+import { challengeCoins } from "./challenges.js";
 import { dayKey } from "./game.js";
 import { DEFAULT_ITEM_IDS, RARITIES, SLOTS, itemById, pickChestItem, shopRotation, slotFor } from "./items.js";
 import { OWNED_ITEM_COINS, limitedItemFor, weekKey } from "./weekly.js";
@@ -28,7 +30,7 @@ export const STREAK_FREEZE = {
 
 export function emptyWallet() {
   const equipped = Object.fromEntries(SLOTS.map((slot) => [slot.walletKey, slot.defaultId]));
-  return { purchases: [], chests: [], freezesUsed: [], ...equipped };
+  return { purchases: [], chests: [], freezesUsed: [], challenges: [], ...equipped };
 }
 
 /** Coins earned from playing, before anything is spent. */
@@ -69,7 +71,7 @@ export function walletState(progress, wallet) {
     else ownedIds.add(itemId);
   }
   return {
-    coins: coinsEarned(progress) + chestCoins + weeklyItemCoins - spent,
+    coins: coinsEarned(progress) + chestCoins + weeklyItemCoins + challengeCoins(wallet.challenges) - spent,
     chestsAvailable: Math.max(0, chestsEarned(progress) - wallet.chests.length),
     applicationsToNextChest: APPLICATIONS_PER_CHEST - (progress.applicationCount % APPLICATIONS_PER_CHEST),
     freezes: Math.max(0, freezesGained - wallet.freezesUsed.length),

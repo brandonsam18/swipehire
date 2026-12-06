@@ -155,3 +155,74 @@ test("a player sees their incoming requests with a query, but not other people's
   assert.equal((await outgoing.json()).filter((row) => row.document).length, 1);
   assert.equal((await query("stranger", "to", "brandon")).ok, false, "can't query someone else's requests");
 });
+
+// Accepts a challenge the way the app does: status and week, with the server's time as acceptedAt.
+async function acceptChallenge(uid, path, fields = { status: "active", weekKey: "2026-11-30", toName: "Ben" }) {
+  const response = await fetch(`${DOCUMENTS}:commit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenFor(uid)}` },
+    body: JSON.stringify({
+      writes: [{
+        update: { name: `projects/${PROJECT}/databases/(default)/documents/${path}`, fields: toValue(fields).mapValue.fields },
+        updateMask: { fieldPaths: Object.keys(fields) },
+        updateTransforms: [{ fieldPath: "acceptedAt", setToServerValue: "REQUEST_TIME" }],
+      }],
+    }),
+  });
+  return { ok: response.ok };
+}
+
+function challenge(from, to, overrides = {}) {
+  return { from, to, fromName: "Ava", goal: 5, status: "pending", ...overrides };
+}
+
+async function makeFriends() {
+  await write("ava", "profiles/ava", profile({ nickname: "Ava", friends: ["ben"] }));
+  await write("ben", "profiles/ben", profile({ nickname: "Ben", friends: ["ava"] }));
+}
+
+test("challenges: only friends can send one, one per pair, and only the two players see it", async () => {
+  await makeFriends();
+  assert.equal((await write("stranger", "challenges/stranger_ava", challenge("stranger", "ava"))).ok, false, "strangers can't challenge you");
+  assert.equal((await write("ava", "challenges/ava_ben", challenge("ava", "ben", { goal: 7 }))).ok, false, "goal is 5, 10, or 15");
+  assert.equal((await write("ava", "challenges/ava_ben", challenge("ava", "ben", { status: "active" }))).ok, false, "starts pending");
+  assert.equal((await write("ava", "challenges/ben_ava", challenge("ben", "ava"))).ok, false, "can't send as someone else");
+  assert.ok((await write("ava", "challenges/ava_ben", challenge("ava", "ben"))).ok);
+  assert.equal((await write("ben", "challenges/ben_ava", challenge("ben", "ava", { fromName: "Ben" }))).ok, false, "only one challenge per pair");
+  assert.equal((await write("ava", "challenges/ava_ben", challenge("ava", "ben", { goal: 10 }))).ok, false, "can't replace a sent challenge");
+  assert.ok((await read("ben", "challenges/ava_ben")).ok);
+  assert.equal((await read("stranger", "challenges/ava_ben")).ok, false);
+});
+
+test("challenges: the receiver accepts, then each player reports only their own progress", async () => {
+  await makeFriends();
+  await write("ava", "challenges/ava_ben", challenge("ava", "ben"));
+  assert.equal((await updateFields("ava", "challenges/ava_ben", { fromCount: 3 })).ok, false, "no progress before it's accepted");
+  assert.equal((await acceptChallenge("ava", "challenges/ava_ben")).ok, false, "the sender can't accept");
+  assert.equal((await updateFields("ben", "challenges/ava_ben", { status: "active", weekKey: "2026-11-30", toName: "Ben" })).ok, false, "accepting needs the server's time");
+  assert.ok((await acceptChallenge("ben", "challenges/ava_ben")).ok);
+  assert.ok((await updateFields("ava", "challenges/ava_ben", { fromCount: 3 })).ok);
+  assert.ok((await updateFields("ben", "challenges/ava_ben", { toCount: 5, toReachedAt: "2026-12-02T15:00:00.000Z" })).ok);
+  assert.equal((await updateFields("ben", "challenges/ava_ben", { fromCount: 0 })).ok, false, "can't change the other player's count");
+  assert.equal((await updateFields("ava", "challenges/ava_ben", { goal: 15 })).ok, false, "the goal is fixed");
+  assert.equal((await updateFields("ava", "challenges/ava_ben", { fromCount: "lots" })).ok, false);
+  assert.equal((await remove("ava", "challenges/ava_ben")).ok, false, "can't delete a race in progress");
+  assert.ok((await updateFields("ava", "challenges/ava_ben", { fromSeen: true })).ok);
+  assert.equal((await remove("ava", "challenges/ava_ben")).ok, false, "not until both players have seen the result");
+  assert.ok((await updateFields("ben", "challenges/ava_ben", { toSeen: true })).ok);
+  assert.ok((await remove("ben", "challenges/ava_ben")).ok);
+});
+
+test("challenges: pending ones can be declined or cancelled; old finished ones can be cleared", async () => {
+  await makeFriends();
+  await write("ava", "challenges/ava_ben", challenge("ava", "ben"));
+  assert.equal((await remove("stranger", "challenges/ava_ben")).ok, false);
+  assert.ok((await remove("ben", "challenges/ava_ben")).ok, "declined");
+  const longAgo = { ...challenge("ava", "ben", { status: "active", weekKey: "2026-10-05" }), fromSeen: true };
+  const admin = await call("PATCH", "challenges/ava_ben", "admin", {
+    fields: { ...toValue(longAgo).mapValue.fields, acceptedAt: { timestampValue: "2026-10-06T12:00:00Z" } },
+  });
+  assert.ok(admin.ok);
+  assert.equal((await remove("ben", "challenges/ava_ben")).ok, false, "Ben hasn't seen the result");
+  assert.ok((await remove("ava", "challenges/ava_ben")).ok, "Ava saw it weeks ago, so she can clear it");
+});

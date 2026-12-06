@@ -92,3 +92,47 @@ export async function loadFriendCards(friendIds) {
   });
   return { cards, gone };
 }
+
+// ---------- Friend challenges (see challenges.js) ----------
+
+/** Sends a challenge; false if there's already one between these two players. */
+export async function sendChallenge(from, to, fromName, goal) {
+  const { db, doc, setDoc, serverTimestamp } = await services();
+  try {
+    await setDoc(doc(db, "challenges", `${from}_${to}`), { from, to, fromName, goal, status: "pending", createdAt: serverTimestamp() });
+    return true;
+  } catch (error) {
+    if (error?.code === "permission-denied") return false;
+    throw error;
+  }
+}
+
+/** Every challenge this player sent or received, with acceptedAt as an ISO date. */
+export async function myChallenges(uid) {
+  const { db, collection, query, where, getDocs } = await services();
+  const snapshots = await Promise.all(
+    ["from", "to"].map((field) => getDocs(query(collection(db, "challenges"), where(field, "==", uid)))),
+  );
+  return snapshots.flatMap((snapshot) =>
+    snapshot.docs.map((document) => {
+      const data = document.data();
+      return { ...data, id: document.id, acceptedAt: data.acceptedAt?.toDate?.().toISOString() ?? null };
+    }),
+  );
+}
+
+export async function acceptChallenge(challengeId, currentWeekKey, toName) {
+  const { db, doc, updateDoc, serverTimestamp } = await services();
+  await updateDoc(doc(db, "challenges", challengeId), { status: "active", weekKey: currentWeekKey, toName, acceptedAt: serverTimestamp() });
+}
+
+/** Updates this player's own side of a challenge (count, reachedAt, or seen). */
+export async function updateMyChallengeSide(challengeId, fields) {
+  const { db, doc, updateDoc } = await services();
+  await updateDoc(doc(db, "challenges", challengeId), fields);
+}
+
+export async function deleteChallenge(challengeId) {
+  const { db, doc, deleteDoc } = await services();
+  await deleteDoc(doc(db, "challenges", challengeId));
+}

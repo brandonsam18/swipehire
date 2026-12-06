@@ -13,6 +13,7 @@ import { fillIn, followUpAnswer } from "./answers.js";
 import { eventType, formatEventTime, hasDetails, upcomingEvents } from "./application-details.js";
 import { burstConfetti, showToast } from "./celebrate.js";
 import { playCelebration } from "./celebrations.js";
+import { challengeWins, resultMessage } from "./challenges.js";
 import { setTextWithCoins } from "./coin-icon.js";
 import { renderDeck, swipeTopCard } from "./deck.js";
 import { createCalendarMenu, openDetails, setUpDetails } from "./details-view.js";
@@ -558,6 +559,16 @@ function afterWalletChange() {
   updateGame({ celebrate: false });
 }
 
+// Saves a finished friend challenge (once), which pays its coins and can unlock a trophy.
+function recordChallenge(record) {
+  if (activity.wallet.challenges.some((saved) => saved.id === record.id)) return;
+  activity.wallet.challenges.push(record);
+  saveActivity();
+  updateGame({ celebrate: true });
+  showToast(resultMessage(record), record.outcome === "lost" ? "info" : "trophy");
+  if (record.outcome === "won") burstConfetti();
+}
+
 function computeCurrentProgress() {
   // Applications from before fields were saved get theirs from the posting data.
   const applications = Object.entries(appliedPostings).map(([postingId, application]) =>
@@ -565,6 +576,7 @@ function computeCurrentProgress() {
   );
   return computeProgress(applications, Object.values(savedPostings), {
     frozenDays: activity.wallet.freezesUsed,
+    challengeWins: challengeWins(activity.wallet.challenges),
   });
 }
 
@@ -1481,6 +1493,9 @@ setUpFriends({
   // The player's latest scores, in the form friends see them.
   currentScores: () =>
     playerScores({ progress, applications: Object.values(appliedPostings), title: titleName(activity.wallet.title) }),
+  applications: () => Object.values(appliedPostings),
+  recordChallenge,
+  challengeResults: () => activity.wallet.challenges,
   showLogin: () => showWelcomeScreen({ closable: true }),
 });
 setUpResume({

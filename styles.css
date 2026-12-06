@@ -2094,7 +2094,7 @@ kbd {
 
 .leaderboard-row {
   display: grid;
-  grid-template-columns: 44px 1fr auto auto;
+  grid-template-columns: 44px 1fr auto auto auto;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
@@ -2137,9 +2137,108 @@ kbd {
   white-space: nowrap;
 }
 
-.leaderboard-remove {
+.leaderboard-remove,
+.leaderboard-challenge {
   width: 32px;
   height: 32px;
+}
+
+.leaderboard-challenge:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Friend challenges */
+
+.challenges,
+.challenge-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.challenge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.challenge-text {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 600;
+}
+
+.challenge-player {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: minmax(60px, 120px) 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.challenge-player-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.challenge-player.you .challenge-player-name {
+  font-weight: 700;
+}
+
+.challenge-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.challenge-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--muted);
+  transition: width 0.5s ease;
+}
+
+.challenge-player.you .challenge-bar-fill {
+  background: var(--accent);
+}
+
+.challenge-player-count {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.challenge-results {
+  margin-top: 12px;
+}
+
+.challenge-result {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.challenge-result.won {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.challenge-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2px dashed var(--accent);
 }
 
 /* Download spreadsheet */

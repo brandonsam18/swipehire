@@ -120,6 +120,7 @@ export const ACHIEVEMENTS = [
   { id: "scout", icon: "🔭", name: "Scout", description: "Save 10 postings for later", xp: 50, earned: (s) => s.saveCount >= 10 },
   { id: "first-assessment", icon: "📝", name: "First Assessment", description: "Reach an online assessment", xp: 75, earned: (s) => s.reached.assessment >= 1 },
   { id: "first-interview", icon: "🎤", name: "First Interview", description: "Land an interview", xp: 150, earned: (s) => s.reached.interview >= 1 },
+  { id: "challenge-champion", icon: "⚔️", name: "Challenge Champion", description: "Win a friend challenge", xp: 150, earned: (s) => s.challengeWins >= 1 },
   { id: "offer-unlocked", icon: "🏅", name: "Offer Unlocked", description: "Get an internship offer", xp: 500, earned: (s) => s.reached.offer >= 1 },
 ];
 
@@ -190,8 +191,9 @@ function levelFor(xp) {
  * @param applications list of { at, fresh, roleIds, metroIds } (one per applied posting)
  * @param savedDates ISO dates of every saved posting
  * @param frozenDays "YYYY-MM-DD" days covered by a streak freeze, which count toward streaks
+ * @param challengeWins friend challenges won (kept in the wallet)
  */
-export function computeProgress(applications, savedDates, { now = new Date(), frozenDays = [] } = {}) {
+export function computeProgress(applications, savedDates, { now = new Date(), frozenDays = [], challengeWins = 0 } = {}) {
   const days = groupByDay(applications, savedDates);
   const todayKey = dayKey(now);
   const appliedDays = new Set([...days].filter(([, day]) => day.applications.length > 0).map(([key]) => key));
@@ -206,6 +208,7 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     roleIds: new Set(applications.flatMap((application) => application.roleIds ?? [])),
     metroIds: new Set(applications.flatMap((application) => application.metroIds ?? [])),
     bestStreak,
+    challengeWins,
     // How many applications have ever reached each stage.
     reached: Object.fromEntries(
       STAGES.map((stage) => [stage.id, applications.filter((application) => application.reached?.[stage.id]).length]),
