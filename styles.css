@@ -1919,6 +1919,7 @@ kbd {
   display: flex;
   justify-content: center;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   margin: -6px 0 14px;
 }
@@ -4352,4 +4353,57 @@ body.splash-open {
   .own-form {
     grid-template-columns: 1fr;
   }
+}
+
+/* Job alerts */
+
+.alerts-card {
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Alert names can be long, so they wrap instead of being cut off. */
+.alert-item .upcoming-what {
+  white-space: normal;
+}
+
+.alerts-manage {
+  margin-left: 0;
+  padding: 8px 4px;
+}
+
+.alert-deck-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.alerts-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alert-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.alert-text {
+  display: grid;
+  flex: 1 1 180px;
+  font-size: 0.9rem;
 }

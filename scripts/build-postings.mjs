@@ -17,6 +17,8 @@ const CLOSED_FILE = "data/postings-closed.json";
 // and title in the player's own data, and the closed list would otherwise keep growing.
 const KEEP_CLOSED_DAYS = 120;
 const SECONDS_PER_DAY = 86400;
+// Only postings this recent count as newly added, so an old one that drops out and comes back isn't news.
+const NEW_POSTING_DAYS = 14;
 
 // Every field the app reads from a posting; everything else is dropped.
 const KEPT_FIELDS = ["id", "company_name", "title", "active", "terms", "date_posted", "url", "locations", "category", "sponsorship", "degrees", "source"];
@@ -53,13 +55,38 @@ export function splitPostings(simplify, adzuna, nowSeconds) {
   return { open, closed };
 }
 
+/**
+ * Stamps postings with `added`, when they first joined the open list, for job
+ * alerts. Ones already in the previous file keep its stamp (or lack of one).
+ */
+export function stampAdded(open, previousOpen, nowSeconds) {
+  const previousById = new Map(previousOpen.map((posting) => [posting.id, posting]));
+  for (const posting of open) {
+    const previous = previousById.get(posting.id);
+    const isNew = !previous && nowSeconds - posting.date_posted < NEW_POSTING_DAYS * SECONDS_PER_DAY;
+    const added = isNew ? nowSeconds : previous?.added;
+    if (added) posting.added = added;
+  }
+}
+
+async function readPreviousOpen() {
+  try {
+    return JSON.parse(await readFile(OPEN_FILE, "utf8"));
+  } catch {
+    return null; // The first build has nothing to compare with.
+  }
+}
+
 async function main() {
   const response = await fetch(SIMPLIFY_LISTINGS_URL);
   if (!response.ok) throw new Error(`SimplifyJobs returned HTTP ${response.status}`);
   const simplify = await response.json();
   const adzuna = JSON.parse(await readFile(ADZUNA_FILE, "utf8"));
-  const { open, closed } = splitPostings(simplify, adzuna, Math.floor(Date.now() / 1000));
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const { open, closed } = splitPostings(simplify, adzuna, nowSeconds);
   if (open.length === 0) throw new Error("No open postings; keeping the previous files.");
+  const previousOpen = await readPreviousOpen();
+  if (previousOpen) stampAdded(open, previousOpen, nowSeconds);
   await mkdir("data", { recursive: true });
   await writeFile(OPEN_FILE, `${JSON.stringify(open)}\n`);
   await writeFile(CLOSED_FILE, `${JSON.stringify(closed)}\n`);

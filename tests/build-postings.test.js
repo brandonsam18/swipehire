@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { splitPostings, trimPosting } from "../scripts/build-postings.mjs";
+import { splitPostings, stampAdded, trimPosting } from "../scripts/build-postings.mjs";
 
 const NOW = Date.parse("2026-12-05T12:00:00Z") / 1000;
 const DAY = 86400;
@@ -44,4 +44,10 @@ test("open postings come newest first; hidden, duplicate, and long-closed ones a
   const { open, closed } = splitPostings(simplify, adzuna, NOW);
   assert.deepEqual(open.map((item) => item.id), ["new-open", "adzuna-1", "old-open"]);
   assert.deepEqual(closed.map((item) => item.id), ["closed-recently"]);
+});
+
+test("postings are stamped when they join the list, and keep that stamp", () => {
+  const open = [posting("known"), posting("stamped"), posting("new"), posting("came-back", { date_posted: NOW - 60 * DAY })];
+  stampAdded(open, [{ id: "known" }, { id: "stamped", added: 123 }], NOW);
+  assert.deepEqual(open.map((item) => item.added), [undefined, 123, NOW, undefined]);
 });

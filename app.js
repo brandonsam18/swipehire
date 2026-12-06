@@ -8,6 +8,8 @@ import {
   useAccount,
   useGuest,
 } from "./activity.js";
+import { openAlerts, renderAlerts, setUpAlerts } from "./alerts-view.js";
+import { MAX_ALERTS, afterLooking, alertName, findAlert, isEmptySearch, matchesSearch, newForAlert, newestAdded } from "./alerts.js";
 import { copyText, openAnswers, refreshAnswers, setUpAnswers } from "./answers-view.js";
 import { fillIn, followUpAnswer } from "./answers.js";
 import { eventType, formatEventTime, hasDetails, upcomingEvents } from "./application-details.js";
@@ -177,6 +179,8 @@ let sortMode = loadJson(STORAGE_KEYS.sortMode, "newest") === "best" ? "best" : "
 // In the Applied tab: "all", or one stage id to show only applications at that stage.
 let stageFilter = "all";
 let visibleCount = PAGE_SIZE;
+// While looking through a job alert: its name and the ids of its new postings.
+let alertDeck = null;
 const undoStack = [];
 let progress = null;
 
@@ -220,28 +224,25 @@ function avatarColor(companyName) {
 
 // ---------- Filters ----------
 
-function matchesFilters(posting) {
-  const query = searchInput.value.trim().toLowerCase();
-  if (query) {
-    const text = `${posting.company_name} ${posting.title}`.toLowerCase();
-    if (!text.includes(query)) return false;
-  }
+// The search box and filters, in the form job alerts save them (see alerts.js).
+function currentSearch() {
+  return {
+    query: searchInput.value.trim(),
+    field: fieldSelect.value,
+    role: roleSelect.value,
+    location: locationSelect.value,
+    degree: degreeSelect.value,
+    term: termSelect.value,
+  };
+}
 
-  // Location values look like "all", "remote", "metro:<id>", or "state:<code>".
-  const [locationKind, locationValue] = locationSelect.value.split(":");
-  if (locationKind === "remote" && !posting.isRemoteUs) return false;
-  if (locationKind === "metro" && !posting.metroIds.has(locationValue)) return false;
-  if (locationKind === "state" && !posting.stateCodes.has(locationValue)) return false;
+// The player's year comes from their profile, so it isn't part of a saved search.
+function fitsYear(posting) {
+  return !excludedForYear(posting.yearInfo, yearSelect.value);
+}
 
-  if (fieldSelect.value !== "all" && posting.fieldId !== fieldSelect.value) return false;
-  if (roleSelect.value !== "all" && !posting.roleIds.has(roleSelect.value)) return false;
-  if (termSelect.value !== "all" && !posting.terms.includes(termSelect.value)) return false;
-  if (excludedForYear(posting.yearInfo, yearSelect.value)) return false;
-  // Postings that don't list a degree aren't ruled out, so they match every degree.
-  if (degreeSelect.value !== "all" && posting.degrees.length > 0 && !posting.degrees.includes(degreeSelect.value)) {
-    return false;
-  }
-  return true;
+function matchesFilters(posting, search = currentSearch()) {
+  return matchesSearch(posting, search) && fitsYear(posting);
 }
 
 function matchesStatus(posting) {
@@ -828,10 +829,61 @@ function renderSortControls() {
   document.getElementById("sort-hint").hidden = !(sortMode === "best" && currentSkills().length === 0);
 }
 
+// ---------- Job alerts (see alerts.js) ----------
+
+// What's new for an alert, leaving out postings already swiped in the normal deck.
+function newPostingsFor(alert) {
+  return newForAlert(alert, allPostings).filter((posting) => isUnseen(posting) && fitsYear(posting));
+}
+
+function addAlert() {
+  const search = currentSearch();
+  if (isEmptySearch(search)) {
+    showToast("Search or pick a filter first, like a field or location, then tap 🔔 Alert me.", "info");
+  } else if (findAlert(activity.alerts, search)) {
+    showToast(`You already have an alert for ${alertName(search)}`, "info");
+  } else if (activity.alerts.length >= MAX_ALERTS) {
+    showToast(`You can keep ${MAX_ALERTS} alerts. Delete one to add another.`, "info");
+    openAlerts();
+  } else {
+    activity.alerts.push({ search, seenUpTo: newestAdded(allPostings) });
+    saveActivity();
+    renderAlerts();
+    showToast(`🔔 Alert on: ${alertName(search)}. When more are added, you'll see them when you open SwipeHire.`, "info");
+  }
+}
+
+function removeAlert(alert) {
+  activity.alerts = activity.alerts.filter((saved) => saved !== alert);
+  saveActivity();
+  renderAlerts();
+}
+
+// Deals just an alert's new postings, and marks them looked at.
+function openAlertDeck(alert) {
+  alertDeck = { name: alertName(alert.search), ids: new Set(newPostingsFor(alert).map((posting) => posting.id)) };
+  // A background refresh would change the deck under the player.
+  playerActedSinceLoad = true;
+  activity.alerts = activity.alerts.map((saved) => (saved === alert ? afterLooking(alert, allPostings) : saved));
+  saveActivity();
+  setViewMode("discover");
+  document.getElementById("alert-deck-bar").scrollIntoView({ block: "center" });
+}
+
+function closeAlertDeck() {
+  if (!alertDeck) return;
+  alertDeck = null;
+  render();
+}
+
 function renderDiscover() {
   undoButton.disabled = undoStack.length === 0;
   if (!postingsLoaded) return;
-  const deckPostings = sortPostings(allPostings.filter((posting) => matchesFilters(posting) && isUnseen(posting)));
+  document.getElementById("alert-deck-bar").hidden = !alertDeck;
+  if (alertDeck) document.getElementById("alert-deck-name").textContent = `🔔 New for ${alertDeck.name}`;
+  const search = currentSearch();
+  const inDeck = (posting) => (alertDeck ? alertDeck.ids.has(posting.id) : matchesFilters(posting, search));
+  const deckPostings = sortPostings(allPostings.filter((posting) => inDeck(posting) && isUnseen(posting)));
   renderDeck(deck, deckPostings, buildDeckCardContent, handleSwipe);
   for (const button of deckButtons) button.disabled = deckPostings.length === 0;
 
@@ -839,8 +891,14 @@ function renderDiscover() {
     const emptyState = createElement("div", "deck-empty");
     emptyState.append(
       createElement("span", "deck-empty-icon", "🎉"),
-      createElement("p", "deck-empty-title", "You've cleared this deck!"),
-      createElement("p", "deck-empty-text", "Change the filters for a new deck, or check back tomorrow for fresh postings."),
+      createElement("p", "deck-empty-title", alertDeck ? "You're all caught up!" : "You've cleared this deck!"),
+      createElement(
+        "p",
+        "deck-empty-text",
+        alertDeck
+          ? "That's everything new for this alert. Tap Back to full deck to keep going."
+          : "Change the filters for a new deck, or check back tomorrow for fresh postings.",
+      ),
     );
     deck.replaceChildren(emptyState);
     deckCount.textContent = "";
@@ -1178,7 +1236,8 @@ function renderBrowse() {
   const own = ownPostings();
   const everything = own.length > 0 ? [...own, ...allPostings].sort((a, b) => b.date_posted - a.date_posted) : allPostings;
   const source = statusFilter === "all" ? everything : trackedPostings();
-  const matching = sortPostings(source.filter((posting) => matchesFilters(posting) && matchesStatus(posting)));
+  const search = currentSearch();
+  const matching = sortPostings(source.filter((posting) => matchesFilters(posting, search) && matchesStatus(posting)));
   const noun = matching.length === 1 ? "internship" : "internships";
   summary.textContent = `${matching.length.toLocaleString()} ${noun}`;
   if (statusFilter === "saved") {
@@ -1209,6 +1268,7 @@ function renderSavedList(matching) {
 function render() {
   updateFilterCount();
   renderSortControls();
+  renderAlerts();
   discoverView.hidden = viewMode !== "discover";
   browseView.hidden = viewMode !== "browse";
   document.getElementById("stats-view").hidden = viewMode !== "stats";
@@ -1520,6 +1580,7 @@ async function handleUserChanged(user) {
   }
 
   undoStack.length = 0;
+  alertDeck = null;
   refreshOwnPostings();
   progress = null;
   setFriendsUser(currentUser);
@@ -1633,6 +1694,7 @@ function handleKeyDown(event) {
     resumeDialog.open ||
     jobDialog.open ||
     accountDialog.open ||
+    document.getElementById("alerts-dialog").open ||
     isTourOpen();
   if (!direction || viewMode !== "discover" || dialogOpen || isSplashOpen()) return;
   if (event.target.closest("input, select, textarea")) return;
@@ -1678,6 +1740,15 @@ setUpDetails({
     render();
   },
 });
+setUpAlerts({
+  alerts: () => activity.alerts.map((alert) => ({ alert, count: newPostingsFor(alert).length })),
+  open: openAlertDeck,
+  remove: removeAlert,
+});
+document.getElementById("alert-button").addEventListener("click", addAlert);
+document.getElementById("alert-deck-close").addEventListener("click", closeAlertDeck);
+// Searching or filtering means the player is done with the alert's own deck.
+for (const type of ["input", "change"]) document.getElementById("toolbar").addEventListener(type, closeAlertDeck);
 setUpOwnPostings({
   findSimilar: (details) => similarPostings(postingsById.values(), details),
   statusOf: trackingStatus,
