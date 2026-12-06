@@ -11,6 +11,7 @@ import {
 import { copyText, openAnswers, refreshAnswers, setUpAnswers } from "./answers-view.js";
 import { fillIn, followUpAnswer } from "./answers.js";
 import { eventType, formatEventTime, hasDetails, upcomingEvents } from "./application-details.js";
+import { APPLY_SOON_REASON, ageText, isApplySoon, postingAgeInDays, savedListOrder } from "./apply-soon.js";
 import { burstConfetti, showToast } from "./celebrate.js";
 import { playCelebration } from "./celebrations.js";
 import { challengeWins, resultMessage } from "./challenges.js";
@@ -321,10 +322,12 @@ function createTags(posting) {
   if (sponsorshipText) tags.append(createTag(sponsorshipText, "tag-warning"));
   if (isUnderclassPick(posting.yearInfo, yearSelect.value)) tags.append(createTag("🌱 For underclassmen", "tag-underclass"));
   if (posting.active && postingAgeDays(posting) < FRESH_POSTING_DAYS) tags.append(createTag("✨ Fresh · +25 XP", "tag-new"));
-  const ageWeeks = Math.floor(postingAgeDays(posting) / 7);
-  if (posting.active && ageWeeks >= AGING_POSTING_WEEKS) {
-    tags.append(createTag(`⏳ ${ageWeeks} weeks old · may fill soon`, "tag-warning"));
+  if (applySoon(posting)) {
+    tags.append(createTag(`⏳ Apply soon · ${ageText(postingAgeInDays(posting))}`, "tag-warning"));
   }
+  // Age alone doesn't predict closing (see apply-soon.js), so old postings just say how old they are.
+  const ageWeeks = Math.floor(postingAgeDays(posting) / 7);
+  if (posting.active && ageWeeks >= AGING_POSTING_WEEKS) tags.append(createTag(`📅 ${ageWeeks} weeks old`, "tag-requirement"));
   return tags;
 }
 
@@ -889,11 +892,63 @@ function renderNudges() {
   );
 }
 
-// The next interviews, assessments, and follow-ups across all applications.
+// ---------- Apply soon (saved postings likely to close; see apply-soon.js) ----------
+
+function applySoon(posting) {
+  return isApplySoon(posting, { saved: posting.id in savedPostings, applied: posting.id in appliedPostings });
+}
+
+function applySoonCount() {
+  return Object.keys(savedPostings).filter((id) => {
+    const posting = postingsById.get(id);
+    return posting && applySoon(posting);
+  }).length;
+}
+
+function showApplySoon() {
+  selectStatusTab([...statusTabs].find((tab) => tab.dataset.status === "saved"));
+  setViewMode("browse");
+  window.scrollTo({ top: document.getElementById("browse-view").offsetTop, behavior: "smooth" });
+}
+
+function createApplySoonRow(count) {
+  const item = createElement("li", "upcoming-row");
+  const button = createElement("button", "upcoming-item soon");
+  button.type = "button";
+  const noun = count === 1 ? "saved posting may close" : "saved postings may close";
+  button.append(
+    createElement("span", "upcoming-icon", "⏳"),
+    createElement("span", "upcoming-what", `${count} ${noun} soon`),
+    createElement("span", "upcoming-when", "See them"),
+  );
+  button.addEventListener("click", showApplySoon);
+  item.append(button);
+  return item;
+}
+
+function renderSavedTab() {
+  const count = postingsLoaded ? applySoonCount() : 0;
+  const tab = [...statusTabs].find((candidate) => candidate.dataset.status === "saved");
+  tab.textContent = count > 0 ? `Saved · ⏳${count}` : "Saved";
+  tab.setAttribute("aria-label", count > 0 ? `Saved, ${count} to apply to soon` : "Saved");
+}
+
+function listHeading(title, subtitle) {
+  const item = createElement("li", "list-heading");
+  item.append(createElement("h3", "list-heading-title", title));
+  if (subtitle) item.append(createElement("p", "list-heading-subtitle", subtitle));
+  return item;
+}
+
+// The next interviews, assessments, and follow-ups across all applications,
+// after a line about saved postings that may close soon.
 function renderUpcoming() {
   const upcoming = upcomingEvents(appliedPostings);
-  document.getElementById("upcoming").hidden = upcoming.length === 0;
+  const soonCount = postingsLoaded ? applySoonCount() : 0;
+  renderSavedTab();
+  document.getElementById("upcoming").hidden = upcoming.length === 0 && soonCount === 0;
   document.getElementById("upcoming-list").replaceChildren(
+    ...(soonCount > 0 ? [createApplySoonRow(soonCount)] : []),
     ...upcoming.map(({ postingId, application, event, time }) => {
       const type = eventType(event.type);
       const posting = postingsById.get(postingId);
@@ -1007,10 +1062,27 @@ function renderBrowse() {
   const matching = sortPostings(source.filter((posting) => matchesFilters(posting) && matchesStatus(posting)));
   const noun = matching.length === 1 ? "internship" : "internships";
   summary.textContent = `${matching.length.toLocaleString()} ${noun}`;
-  postingList.replaceChildren(...matching.slice(0, visibleCount).map(createPostingItem));
+  if (statusFilter === "saved") {
+    renderSavedList(matching);
+  } else {
+    postingList.replaceChildren(...matching.slice(0, visibleCount).map(createPostingItem));
+  }
   showMoreButton.hidden = matching.length <= visibleCount;
   listMessage.hidden = matching.length > 0;
   listMessage.textContent = EMPTY_LIST_TEXT[statusFilter];
+}
+
+// Saved: postings to apply to soon at the top, then the rest, then closed ones.
+function renderSavedList(matching) {
+  const { soon, rest } = savedListOrder(matching, applySoon);
+  const shown = [...soon, ...rest].slice(0, visibleCount);
+  const items = shown.map(createPostingItem);
+  if (soon.length > 0) {
+    const noun = soon.length === 1 ? "posting" : "postings";
+    items.splice(0, 0, listHeading(`⏳ Apply soon · ${soon.length}`, `Saved ${noun} under 3 weeks old. ${APPLY_SOON_REASON}`));
+    if (rest.length > 0 && shown.length > soon.length) items.splice(soon.length + 1, 0, listHeading("Everything else"));
+  }
+  postingList.replaceChildren(...items);
 }
 
 // ---------- Page ----------

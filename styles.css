@@ -4055,3 +4055,21 @@ body.splash-open {
   margin-bottom: 6px;
   font-weight: 600;
 }
+
+/* Headings inside the Saved list (Apply soon, Everything else) */
+
+.list-heading {
+  list-style: none;
+  padding: 8px 4px 2px;
+}
+
+.list-heading-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.list-heading-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
