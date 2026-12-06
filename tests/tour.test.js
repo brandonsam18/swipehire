@@ -5,13 +5,16 @@ import { TOUR_STEPS, TOUR_VERSION, tourSteps } from "../tour.js";
 
 test("new players see every step; returning players see only what's new", () => {
   assert.equal(tourSteps(0).length, TOUR_STEPS.length);
-  assert.equal(TOUR_STEPS.length, 10);
+  assert.equal(TOUR_STEPS.length, 12);
   const newSince = (version) => tourSteps(version).map((step) => step.title);
-  assert.deepEqual(newSince(2), ["Apply in time, then prepare", "Bring your friends"]);
+  assert.deepEqual(newSince(3), ["Catch new internships", "Track ones you found elsewhere"]);
+  assert.deepEqual(newSince(2), ["Catch new internships", "Track ones you found elsewhere", "Apply in time, then prepare", "Bring your friends"]);
   assert.deepEqual(newSince(1), [
     "See your best matches first",
+    "Catch new internships",
     "Quests and weekly challenges",
     "Track and review",
+    "Track ones you found elsewhere",
     "Apply in time, then prepare",
     "Bring your friends",
     "Apply faster",

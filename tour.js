@@ -3,7 +3,7 @@
 // and can be replayed from the "?" button in the top bar.
 
 // Bump when steps are added, so players who saw an older tour get the new steps once.
-export const TOUR_VERSION = 3;
+export const TOUR_VERSION = 4;
 
 // `addedIn` marks the tour version a step first appeared in (1 when left out).
 export const TOUR_STEPS = [
@@ -18,10 +18,16 @@ export const TOUR_STEPS = [
     text: "Search, or open Filters to pick your field, location, degree, and term for a deck that fits you.",
   },
   {
-    targets: ["#sort-row"],
+    targets: ["#sort-select", "#resume-button"],
     title: "See your best matches first",
     text: "Add your resume (paste it or upload a PDF), then sort by ⭐ Best matches to see the internships that fit your skills first.",
     addedIn: 2,
+  },
+  {
+    targets: ["#alert-button"],
+    title: "Catch new internships",
+    text: "Set your search or filters, then tap 🔔 Alert me. When you open SwipeHire later, you'll see how many new ones fit.",
+    addedIn: 4,
   },
   {
     // The card's contents, not the card: on wide screens the card stretches to match the column beside it.
@@ -40,6 +46,12 @@ export const TOUR_STEPS = [
     title: "Track and review",
     text: "Browse lists every internship and tracks each application's stage, notes, and interview dates. Stats shows how your search is going.",
     addedIn: 2,
+  },
+  {
+    targets: ["#browse-tab"],
+    title: "Track ones you found elsewhere",
+    text: "Applied on Handshake or LinkedIn? In Browse, tap + Add an internship. It earns XP and gets a stage, notes, and dates like any other.",
+    addedIn: 4,
   },
   {
     targets: ["#browse-tab"],
