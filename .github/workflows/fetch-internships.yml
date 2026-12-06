@@ -11,8 +11,9 @@ on:
 permissions:
   contents: write
 
+# Shares a group with the posting build, so the two never push at the same time.
 concurrency:
-  group: fetch-internships
+  group: data-updates
 
 jobs:
   fetch:
@@ -38,5 +39,6 @@ jobs:
             echo "No changes."
           else
             git commit -m "Refresh internships from Adzuna"
+            git pull --rebase origin main
             git push
           fi
