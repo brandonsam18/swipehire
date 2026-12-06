@@ -35,6 +35,7 @@ import { createJobDetailsButton, openJobDetails, setUpJobDetails } from "./job-d
 import { METRO_AREAS, STATE_NAMES, isRemoteUs, metroIdOf, stateCodeOf } from "./locations.js";
 import { guessCompanyDomain, logoUrl } from "./logos.js";
 import { followUpNudges, withFollowUp, withRemindersOff, withSnooze } from "./nudges.js";
+import { cachePostings, readCachedPostings } from "./postings-cache.js";
 import { openResume, refreshResume, setUpResume } from "./resume-view.js";
 import { matchPosting, resumeSkills, stateCodeFrom } from "./resume.js";
 import { ROLES, roleIdsOf } from "./roles.js";
@@ -59,6 +60,10 @@ import {
 // Computing internships, kept by the SimplifyJobs community.
 const SIMPLIFY_LISTINGS_URL =
   "https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json";
+// The trimmed files a GitHub Action builds every 3 hours from both sources (see scripts/build-postings.mjs):
+// open postings with only the fields the app uses, and recently closed ones for Saved and Applied history.
+const OPEN_POSTINGS_URL = "https://raw.githubusercontent.com/brandonsam18/swipehire/main/data/postings-open.json";
+const CLOSED_POSTINGS_URL = "https://raw.githubusercontent.com/brandonsam18/swipehire/main/data/postings-closed.json";
 // Internships in every other field too, fetched from Adzuna daily by a GitHub Action (see scripts/fetch-adzuna.mjs).
 const ADZUNA_LISTINGS_URL = "https://raw.githubusercontent.com/brandonsam18/swipehire/main/data/adzuna-internships.json";
 const STORAGE_KEYS = {
@@ -139,6 +144,12 @@ let allPostings = [];
 // Every posting in the data, open or closed, so saved and applied ones can still be shown after they close.
 let postingsById = new Map();
 let postingsLoaded = false;
+// Closed postings load after the deck (see loadClosedPostings).
+let closedPostings = [];
+let closedPostingsLoaded = false;
+// Whether the player has swiped or applied since the postings loaded, so a background
+// refresh doesn't reshuffle the deck under them.
+let playerActedSinceLoad = false;
 // Each maps posting id -> what happened (see activity.js).
 const appliedPostings = activity.applied;
 const savedPostings = activity.saved;
@@ -355,6 +366,7 @@ function markSaved(posting) {
 }
 
 function afterActivityChange() {
+  playerActedSinceLoad = true;
   render();
   updateGame({ celebrate: true });
   saveActivity();
@@ -1068,39 +1080,122 @@ async function fetchAllListings() {
   return [simplify, adzuna].flatMap((result) => (result.status === "fulfilled" ? result.value : []));
 }
 
-async function loadPostings() {
-  showLoading();
-  try {
-    const listings = await fetchAllListings();
-    const visibleListings = listings.filter((posting) => posting.is_visible !== false);
-    postingsById = new Map(visibleListings.map((posting) => [posting.id, posting]));
-    allPostings = visibleListings.filter((posting) => posting.active).sort((a, b) => b.date_posted - a.date_posted);
-    for (const posting of visibleListings) {
-      posting.stateCodes = new Set(posting.locations.map(stateCodeOf).filter(Boolean));
-      posting.metroIds = new Set(posting.locations.map(metroIdOf).filter(Boolean));
-      posting.isRemoteUs = posting.locations.some(isRemoteUs);
-      posting.fieldId = fieldIdOf(posting);
-      // The role list describes computing jobs, so only SimplifyJobs postings get roles.
-      posting.roleIds = new Set(posting.source === "adzuna" ? [] : roleIdsOf(posting));
-      posting.degrees ??= [];
-      posting.yearInfo = yearInfo(posting);
-    }
-  } catch (error) {
-    showLoadingError(`Couldn't load internships (${error.message}). Check your connection and try again.`, () => {
-      showLoadingScreen();
-      loadPostings();
-    });
-    return;
-  }
+// Adds what filters and matching need (states, metro areas, field, roles, school
+// years) to a posting, once.
+function enrichPosting(posting) {
+  posting.locations ??= [];
+  posting.terms ??= [];
+  posting.degrees ??= [];
+  posting.stateCodes = new Set(posting.locations.map(stateCodeOf).filter(Boolean));
+  posting.metroIds = new Set(posting.locations.map(metroIdOf).filter(Boolean));
+  posting.isRemoteUs = posting.locations.some(isRemoteUs);
+  posting.fieldId = fieldIdOf(posting);
+  // The role list describes computing jobs, so only SimplifyJobs postings get roles.
+  posting.roleIds = new Set(posting.source === "adzuna" ? [] : roleIdsOf(posting));
+  posting.yearInfo = yearInfo(posting);
+  return posting;
+}
 
+// The filter menus list what's in the postings, so they're rebuilt when new postings
+// arrive, keeping whatever the player has selected.
+function refillFilterOptions() {
+  const selected = { term: termSelect.value, field: fieldSelect.value, location: locationSelect.value };
+  termSelect.replaceChildren(termSelect.options[0]);
+  fieldSelect.replaceChildren(fieldSelect.options[0]);
+  for (const group of locationSelect.querySelectorAll("optgroup")) group.remove();
   const terms = new Set(allPostings.flatMap((posting) => posting.terms));
   fillSelect(termSelect, [...terms].filter((term) => term !== "N/A").sort());
   fillFieldSelect();
-  updateRoleSelect();
   fillLocationSelect();
+  termSelect.value = selected.term;
+  fieldSelect.value = selected.field;
+  locationSelect.value = selected.location;
+  // A choice that no longer exists falls back to "all".
+  for (const select of [termSelect, fieldSelect, locationSelect]) if (!select.value) select.value = "all";
+  updateRoleSelect();
+}
+
+// Puts a set of open postings in the deck and lists.
+function useOpenPostings(openPostings) {
+  allPostings = openPostings.map(enrichPosting).filter((posting) => posting.active).sort((a, b) => b.date_posted - a.date_posted);
+  postingsById = new Map([...closedPostings, ...allPostings].map((posting) => [posting.id, posting]));
+  clearMatches();
+  refillFilterOptions();
+}
+
+/**
+ * The open postings: the trimmed file the GitHub Action builds, or (if that
+ * can't be loaded) the original two sources, from which closed postings are
+ * kept too.
+ */
+async function fetchOpenPostings() {
+  try {
+    const postings = await fetchListings(OPEN_POSTINGS_URL);
+    if (Array.isArray(postings) && postings.length > 0) return postings;
+  } catch {
+    // Falls back to the original sources below.
+  }
+  const listings = (await fetchAllListings()).filter((posting) => posting.is_visible !== false);
+  closedPostings = listings.filter((posting) => !posting.active).map(enrichPosting);
+  closedPostingsLoaded = true;
+  return listings.filter((posting) => posting.active);
+}
+
+// Closed postings are only needed for Saved and Applied history and "posting
+// closed" alerts, so they load after the deck appears.
+async function loadClosedPostings() {
+  if (closedPostingsLoaded) return;
+  try {
+    closedPostings = (await fetchListings(CLOSED_POSTINGS_URL)).map(enrichPosting);
+  } catch {
+    return; // Saved and applied postings still show while open; closed ones just won't be listed this time.
+  }
+  closedPostingsLoaded = true;
+  for (const posting of closedPostings) if (!postingsById.has(posting.id)) postingsById.set(posting.id, posting);
+  announceClosedSavedPostings();
+  if (viewMode === "browse") renderBrowse();
+}
+
+// After showing the saved copy, downloads fresh postings: used right away if the
+// player hasn't swiped yet, and saved for next time either way.
+async function refreshInBackground() {
+  try {
+    const fresh = await fetchOpenPostings();
+    cachePostings(fresh);
+    if (!playerActedSinceLoad) {
+      useOpenPostings(fresh);
+      render();
+    }
+  } catch {
+    // The saved copy stays in use; the next visit tries again.
+  }
+}
+
+async function loadPostings() {
+  showLoading();
+  const cached = await readCachedPostings();
+  if (cached) {
+    useOpenPostings(cached);
+  } else {
+    try {
+      const fresh = await fetchOpenPostings();
+      cachePostings(fresh);
+      useOpenPostings(fresh);
+    } catch (error) {
+      showLoadingError(`Couldn't load internships (${error.message}). Check your connection and try again.`, () => {
+        showLoadingScreen();
+        loadPostings();
+      });
+      return;
+    }
+  }
+
   postingsLoaded = true;
+  performance.mark("swipehire-postings-ready");
   setLoadingStatus(`Dealt ${allPostings.length.toLocaleString()} internships!`);
   finishStartup();
+  loadClosedPostings();
+  if (cached) refreshInBackground();
 }
 
 // ---------- Accounts ----------
