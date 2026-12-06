@@ -38,6 +38,7 @@ import { followUpNudges, withFollowUp, withRemindersOff, withSnooze } from "./nu
 import { openResume, refreshResume, setUpResume } from "./resume-view.js";
 import { matchPosting, resumeSkills, stateCodeFrom } from "./resume.js";
 import { ROLES, roleIdsOf } from "./roles.js";
+import { SCHOOL_YEARS, excludedForYear, isUnderclassPick, yearInfo } from "./school-year.js";
 import { openShop, renderShop, setUpShop } from "./shop-view.js";
 import { COINS, STREAK_FREEZE, applicationCoins, daysToFreeze, titleName, walletState } from "./shop.js";
 import { renderStats } from "./stats-view.js";
@@ -92,6 +93,7 @@ const roleSelect = document.getElementById("role-select");
 const roleFilter = document.getElementById("role-filter");
 const degreeSelect = document.getElementById("degree-select");
 const termSelect = document.getElementById("term-select");
+const yearSelect = document.getElementById("year-select");
 const modeTabs = document.querySelectorAll(".mode-tab");
 const discoverView = document.getElementById("discover-view");
 const browseView = document.getElementById("browse-view");
@@ -207,6 +209,7 @@ function matchesFilters(posting) {
   if (fieldSelect.value !== "all" && posting.fieldId !== fieldSelect.value) return false;
   if (roleSelect.value !== "all" && !posting.roleIds.has(roleSelect.value)) return false;
   if (termSelect.value !== "all" && !posting.terms.includes(termSelect.value)) return false;
+  if (excludedForYear(posting.yearInfo, yearSelect.value)) return false;
   // Postings that don't list a degree aren't ruled out, so they match every degree.
   if (degreeSelect.value !== "all" && posting.degrees.length > 0 && !posting.degrees.includes(degreeSelect.value)) {
     return false;
@@ -229,7 +232,7 @@ function isUnseen(posting) {
 }
 
 function updateFilterCount() {
-  const activeCount = [fieldSelect, roleSelect, locationSelect, degreeSelect, termSelect].filter((select) => select.value !== "all").length;
+  const activeCount = [fieldSelect, roleSelect, locationSelect, degreeSelect, termSelect, yearSelect].filter((select) => select.value !== "all").length;
   activeFilterCount.textContent = String(activeCount);
   activeFilterCount.hidden = activeCount === 0;
 }
@@ -297,6 +300,7 @@ function createTags(posting) {
   }
   const sponsorshipText = SPONSORSHIP_TAGS[posting.sponsorship];
   if (sponsorshipText) tags.append(createTag(sponsorshipText, "tag-warning"));
+  if (isUnderclassPick(posting.yearInfo, yearSelect.value)) tags.append(createTag("🌱 For underclassmen", "tag-underclass"));
   if (posting.active && postingAgeDays(posting) < FRESH_POSTING_DAYS) tags.append(createTag("✨ Fresh · +25 XP", "tag-new"));
   const ageWeeks = Math.floor(postingAgeDays(posting) / 7);
   if (posting.active && ageWeeks >= AGING_POSTING_WEEKS) {
@@ -632,9 +636,14 @@ function matchFor(posting) {
 }
 
 // Best matches first (ties go to the newest), or the list as it is when sorting by newest.
+// Best matches first (ties go to the newest), or newest first. Either way, freshmen and
+// sophomores see programs made for underclassmen ahead of the rest.
 function sortPostings(postings) {
-  if (sortMode !== "best" || currentSkills().length === 0) return postings;
-  return [...postings].sort((a, b) => matchFor(b).score - matchFor(a).score || b.date_posted - a.date_posted);
+  const underclassFirst = (a, b) => isUnderclassPick(b.yearInfo, yearSelect.value) - isUnderclassPick(a.yearInfo, yearSelect.value);
+  if (sortMode !== "best" || currentSkills().length === 0) {
+    return yearSelect.value === "freshman" || yearSelect.value === "sophomore" ? [...postings].sort(underclassFirst) : postings;
+  }
+  return [...postings].sort((a, b) => underclassFirst(a, b) || matchFor(b).score - matchFor(a).score || b.date_posted - a.date_posted);
 }
 
 function createMatchTag(posting) {
@@ -1074,6 +1083,7 @@ async function loadPostings() {
       // The role list describes computing jobs, so only SimplifyJobs postings get roles.
       posting.roleIds = new Set(posting.source === "adzuna" ? [] : roleIdsOf(posting));
       posting.degrees ??= [];
+      posting.yearInfo = yearInfo(posting);
     }
   } catch (error) {
     showLoadingError(`Couldn't load internships (${error.message}). Check your connection and try again.`, () => {
@@ -1172,6 +1182,7 @@ async function handleUserChanged(user) {
   progress = null;
   updateGame({ celebrate: false });
   refreshAnswers();
+  showSavedSchoolYear();
   clearMatches();
   refreshResume();
   renderAccountButton();
@@ -1324,6 +1335,17 @@ setUpJobDetails({
 });
 // Applying or saving from the panel changes the cards behind it.
 jobDialog.addEventListener("close", render);
+// Your year is saved with the player's details, so it follows them to every device.
+for (const year of SCHOOL_YEARS) yearSelect.append(new Option(year.name, year.id));
+function showSavedSchoolYear() {
+  const saved = activity.answers.profile.schoolYear;
+  yearSelect.value = SCHOOL_YEARS.some((year) => year.id === saved) ? saved : "all";
+}
+yearSelect.addEventListener("change", () => {
+  activity.answers.profile.schoolYear = yearSelect.value;
+  saveActivity();
+  resetAndRender();
+});
 setUpResume({
   changed: () => {
     clearMatches();

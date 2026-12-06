@@ -684,6 +684,12 @@ h2,
   font-weight: 600;
 }
 
+.tag-underclass {
+  background: var(--success-soft);
+  color: var(--success);
+  font-weight: 600;
+}
+
 .tag-new {
   background: var(--accent-soft);
   color: var(--accent);
