@@ -260,6 +260,7 @@
         <button class="mode-tab" type="button" role="tab" data-mode="discover" aria-selected="true">🎴 Discover</button>
         <button class="mode-tab" type="button" role="tab" data-mode="browse" aria-selected="false">📋 Browse</button>
         <button class="mode-tab" type="button" role="tab" data-mode="stats" aria-selected="false">📊 Stats</button>
+        <button class="mode-tab" type="button" role="tab" data-mode="friends" aria-selected="false">👥 Friends</button>
       </div>
 
       <div id="sort-row" class="sort-row">
@@ -290,6 +291,10 @@
           <button class="deck-button deck-save" type="button" data-direction="right" aria-label="Save for later">★</button>
         </div>
         <p id="deck-count" class="deck-count" aria-live="polite"></p>
+      </section>
+
+      <section id="friends-view" class="stats-view" aria-label="Friends and leaderboard" hidden>
+        <div id="friends-content"></div>
       </section>
 
       <section id="stats-view" class="stats-view" aria-label="Your stats" hidden>

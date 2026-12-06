@@ -9,6 +9,12 @@ export const accountsAvailable = Boolean(FIREBASE_CONFIG);
 
 let firebase = null;
 
+// For testing on this computer only: http://localhost:8124/?emulators=1 uses the
+// local Firebase emulators (npm run emulators) instead of the real project. It can't
+// switch on anywhere else, so the live site always uses real Firebase.
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
+const useEmulators = LOCAL_HOSTS.has(location.hostname) && new URLSearchParams(location.search).has("emulators");
+
 async function loadFirebase() {
   if (firebase) return firebase;
   const [appModule, authModule, firestoreModule] = await Promise.all([
@@ -23,6 +29,10 @@ async function loadFirebase() {
     ...authModule,
     ...firestoreModule,
   };
+  if (useEmulators) {
+    authModule.connectAuthEmulator(firebase.auth, `http://${location.hostname}:9099`, { disableWarnings: true });
+    firestoreModule.connectFirestoreEmulator(firebase.db, location.hostname, 8181);
+  }
   return firebase;
 }
 
@@ -66,6 +76,11 @@ export async function sendPasswordReset(email) {
 export async function logOut() {
   const { auth, signOut } = await loadFirebase();
   await signOut(auth);
+}
+
+/** The loaded Firebase services (Auth and Firestore functions), for friends-api.js. */
+export function firebaseServices() {
+  return loadFirebase();
 }
 
 /** The player's saved progress, or null for a brand-new account. */

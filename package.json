@@ -5,6 +5,8 @@
   "description": "Swipe through live internships in every field, track applications, and level up.",
   "scripts": {
     "test": "node --test",
-    "fetch-adzuna": "node scripts/fetch-adzuna.mjs"
+    "fetch-adzuna": "node scripts/fetch-adzuna.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-swipehire \"node --test rules-tests/firestore-rules.check.mjs\"",
+    "emulators": "firebase emulators:start --only auth,firestore --project internship-quest-196e1"
   }
 }

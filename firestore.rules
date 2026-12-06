@@ -1,0 +1,77 @@
+rules_version = '2';
+
+// Security rules for SwipeHire's Firestore database. Tested against the
+// Firestore emulator (npm run test:rules); deployed with the Firebase CLI.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Each player's full progress (applications, notes, answers, resume, wallet):
+    // only they can read or write it. Unchanged since accounts were added.
+    match /users/{userId} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+
+    // A player's leaderboard card: nickname and scores only, nothing private.
+    // The owner writes it. It can be read by the owner, by players on the owner's
+    // friends list, and by a player who accepted the owner's friend request (sending
+    // a request means agreeing to share), until the owner's app adds them as a friend.
+    match /profiles/{userId} {
+      allow read: if signedIn() && (
+        request.auth.uid == userId
+        || request.auth.uid in resource.data.friends
+        || acceptedRequest(userId, request.auth.uid));
+      allow create, update: if signedIn() && request.auth.uid == userId && validProfile(request.resource.data);
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
+    function acceptedRequest(from, to) {
+      return exists(/databases/$(database)/documents/friendRequests/$(from + "_" + to))
+        && get(/databases/$(database)/documents/friendRequests/$(from + "_" + to)).data.status == "accepted";
+    }
+
+    function validProfile(data) {
+      return data.keys().hasOnly(["nickname", "friendCode", "friends", "level", "xp", "currentStreak", "bestStreak",
+                                  "weekKey", "weekApplications", "weeklyDone", "title", "updatedAt"])
+        && data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 24
+        && data.friendCode is string && data.friendCode.size() <= 12
+        && data.friends is list && data.friends.size() <= 100
+        && data.level is int && data.xp is int
+        && data.currentStreak is int && data.bestStreak is int
+        && data.weekKey is string && data.weekApplications is int && data.weeklyDone is int
+        && (data.title == null || (data.title is string && data.title.size() <= 40));
+    }
+
+    // Friend codes point to a player. Anyone signed in can look up one code
+    // (but not list them all); a player can claim a code only for themselves.
+    match /friendCodes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(["uid"])
+        && request.resource.data.uid == request.auth.uid
+        && code.matches("SWIPE-[A-Z0-9]{4}");
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Friend requests, readable only by the two players involved. The sender
+    // creates it; the receiver accepts it (only the status changes) or either deletes it.
+    // Reading is written as two comparisons (not "in [from, to]") so queries such as
+    // "requests to me" can be checked against it.
+    match /friendRequests/{requestId} {
+      allow read: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["from", "to", "fromName", "status", "createdAt"])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to != request.auth.uid
+        && requestId == request.resource.data.from + "_" + request.resource.data.to
+        && request.resource.data.status == "pending"
+        && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 24;
+      allow update: if signedIn() && request.auth.uid == resource.data.to
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])
+        && request.resource.data.status == "accepted";
+      allow delete: if signedIn() && request.auth.uid in [resource.data.from, resource.data.to];
+    }
+  }
+}

@@ -1,0 +1,94 @@
+// Firestore reads and writes for friends: score cards (profiles), friend codes,
+// and friend requests. What each player may read or write is enforced by
+// firestore.rules; these functions just make the calls.
+import { firebaseServices } from "./account.js";
+import { generateFriendCode } from "./friends.js";
+
+const CODE_ATTEMPTS = 6;
+
+async function services() {
+  return firebaseServices();
+}
+
+/** The player's own score card, or null if they haven't set up friends yet. */
+export async function loadMyCard(uid) {
+  const { db, doc, getDoc } = await services();
+  const snapshot = await getDoc(doc(db, "profiles", uid));
+  return snapshot.exists() ? snapshot.data() : null;
+}
+
+export async function saveMyCard(uid, card) {
+  const { db, doc, setDoc, serverTimestamp } = await services();
+  await setDoc(doc(db, "profiles", uid), { ...card, updatedAt: serverTimestamp() });
+}
+
+/** Claims an unused friend code for the player, trying a few until one is free. */
+export async function claimFriendCode(uid) {
+  const { db, doc, setDoc } = await services();
+  for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt++) {
+    const code = generateFriendCode();
+    try {
+      // The rules allow creating a code but not changing one, so a taken code fails here.
+      await setDoc(doc(db, "friendCodes", code), { uid });
+      return code;
+    } catch (error) {
+      if (error?.code !== "permission-denied") throw error;
+    }
+  }
+  throw new Error("Couldn't find a free friend code. Try again.");
+}
+
+/** The player a friend code belongs to, or null if no one has it. */
+export async function playerForCode(code) {
+  const { db, doc, getDoc } = await services();
+  const snapshot = await getDoc(doc(db, "friendCodes", code));
+  return snapshot.exists() ? snapshot.data().uid : null;
+}
+
+/** Sends a friend request; false if one from this player to them already exists. */
+export async function sendFriendRequest(from, to, fromName) {
+  const { db, doc, setDoc, serverTimestamp } = await services();
+  try {
+    await setDoc(doc(db, "friendRequests", `${from}_${to}`), { from, to, fromName, status: "pending", createdAt: serverTimestamp() });
+    return true;
+  } catch (error) {
+    if (error?.code === "permission-denied") return false;
+    throw error;
+  }
+}
+
+async function requestsWhere(field, uid) {
+  const { db, collection, query, where, getDocs } = await services();
+  const snapshot = await getDocs(query(collection(db, "friendRequests"), where(field, "==", uid)));
+  return snapshot.docs.map((document) => ({ id: document.id, ...document.data() }));
+}
+
+export const incomingRequests = (uid) => requestsWhere("to", uid);
+export const outgoingRequests = (uid) => requestsWhere("from", uid);
+
+export async function acceptRequest(requestId) {
+  const { db, doc, updateDoc } = await services();
+  await updateDoc(doc(db, "friendRequests", requestId), { status: "accepted" });
+}
+
+export async function deleteRequest(requestId) {
+  const { db, doc, deleteDoc } = await services();
+  await deleteDoc(doc(db, "friendRequests", requestId));
+}
+
+/**
+ * Friends' score cards. A card that can't be read means that player removed
+ * this one as a friend (or deleted their card); those come back in `gone`.
+ */
+export async function loadFriendCards(friendIds) {
+  const { db, doc, getDoc } = await services();
+  const results = await Promise.allSettled(friendIds.map((id) => getDoc(doc(db, "profiles", id))));
+  const cards = [];
+  const gone = [];
+  results.forEach((result, index) => {
+    if (result.status === "fulfilled" && result.value.exists()) cards.push({ id: friendIds[index], ...result.value.data() });
+    else if (result.status === "rejected" && result.reason?.code !== "permission-denied") throw result.reason;
+    else gone.push(friendIds[index]);
+  });
+  return { cards, gone };
+}

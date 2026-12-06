@@ -19,6 +19,8 @@ import { createCalendarMenu, openDetails, setUpDetails } from "./details-view.js
 import { saveFile } from "./download.js";
 import { buildCsv, exportFileName, exportRows } from "./export.js";
 import { FIELDS, fieldById, fieldIdOf } from "./fields.js";
+import { publishScores, setFriendsUser, setUpFriends, showFriends } from "./friends-view.js";
+import { playerScores } from "./friends.js";
 import {
   ACHIEVEMENTS,
   FRESH_POSTING_DAYS,
@@ -159,7 +161,7 @@ const passedPostings = activity.passed;
 let currentUser = null;
 let userKnown = false;
 let startupDone = false;
-const VIEW_MODES = ["discover", "browse", "stats"];
+const VIEW_MODES = ["discover", "browse", "stats", "friends"];
 const savedViewMode = loadJson(STORAGE_KEYS.viewMode, "discover");
 let viewMode = VIEW_MODES.includes(savedViewMode) ? savedViewMode : "discover";
 let statusFilter = "all";
@@ -596,6 +598,7 @@ function updateGame({ celebrate }) {
   }
   activity.seen = { ...activity.seen, level: progress.level, seenAchievementIds: [...seenAchievementIds] };
   renderHud();
+  publishScores();
 }
 
 // ---------- Discover (card deck) ----------
@@ -994,15 +997,17 @@ function render() {
   discoverView.hidden = viewMode !== "discover";
   browseView.hidden = viewMode !== "browse";
   document.getElementById("stats-view").hidden = viewMode !== "stats";
-  // Search, filters, and sorting pick postings; they don't apply to stats.
-  for (const id of ["toolbar", "sort-row"]) document.getElementById(id).hidden = viewMode === "stats";
-  if (viewMode === "stats") document.getElementById("sort-hint").hidden = true;
+  document.getElementById("friends-view").hidden = viewMode !== "friends";
+  // Search, filters, and sorting pick postings; they don't apply to stats or friends.
+  const browsingPostings = viewMode === "discover" || viewMode === "browse";
+  for (const id of ["toolbar", "sort-row"]) document.getElementById(id).hidden = !browsingPostings;
+  if (!browsingPostings) document.getElementById("sort-hint").hidden = true;
   for (const tab of modeTabs) tab.setAttribute("aria-selected", String(tab.dataset.mode === viewMode));
   if (viewMode === "discover") {
     renderDiscover();
   } else if (viewMode === "browse") {
     renderBrowse();
-  } else {
+  } else if (viewMode === "stats") {
     renderCurrentStats();
   }
 }
@@ -1246,6 +1251,7 @@ function finishStartup() {
   if (startupDone || !postingsLoaded || !userKnown) return;
   startupDone = true;
   render();
+  if (viewMode === "friends") showFriends();
   announceClosedSavedPostings();
   if (currentUser || loadJson(STORAGE_KEYS.playingAsGuest, false)) {
     hideSplash();
@@ -1298,6 +1304,7 @@ async function handleUserChanged(user) {
 
   undoStack.length = 0;
   progress = null;
+  setFriendsUser(currentUser);
   updateGame({ celebrate: false });
   refreshAnswers();
   showSavedSchoolYear();
@@ -1306,6 +1313,7 @@ async function handleUserChanged(user) {
   renderAccountButton();
   if (startupDone) {
     resetAndRender();
+    if (viewMode === "friends") showFriends();
     announceClosedSavedPostings();
     if (user && isSplashOpen()) {
       hideSplash();
@@ -1390,6 +1398,8 @@ function setViewMode(mode) {
   viewMode = mode;
   saveJson(STORAGE_KEYS.viewMode, mode);
   resetAndRender();
+  // The Friends tab loads fresh scores and requests each time it's opened.
+  if (mode === "friends") showFriends();
 }
 
 const ARROW_DIRECTIONS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up" };
@@ -1467,6 +1477,12 @@ yearSelect.addEventListener("change", () => {
 for (const id of ["export-stats-button", "export-browse-button"]) {
   document.getElementById(id).addEventListener("click", downloadSpreadsheet);
 }
+setUpFriends({
+  // The player's latest scores, in the form friends see them.
+  currentScores: () =>
+    playerScores({ progress, applications: Object.values(appliedPostings), title: titleName(activity.wallet.title) }),
+  showLogin: () => showWelcomeScreen({ closable: true }),
+});
 setUpResume({
   changed: () => {
     clearMatches();
