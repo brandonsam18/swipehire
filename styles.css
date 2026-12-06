@@ -1026,6 +1026,21 @@ h2,
   box-shadow: 0 4px 14px color-mix(in srgb, var(--brand) 35%, transparent);
 }
 
+/* On phones the four tabs share the width, so the last one can't run off the screen. */
+@media (max-width: 480px) {
+  .mode-switch {
+    width: 100%;
+    gap: 2px;
+  }
+
+  .mode-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 4px 2px;
+    font-size: 0.85rem;
+  }
+}
+
 /* Card deck */
 
 .discover-view {
@@ -4179,4 +4194,11 @@ body.splash-open {
 
 .profile-remove {
   justify-self: start;
+}
+
+/* The smallest phones have no room for the top bar's level chip; the player card shows the level too. */
+@media (max-width: 359px) {
+  .chip-level {
+    display: none;
+  }
 }

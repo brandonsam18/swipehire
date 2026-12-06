@@ -3,7 +3,7 @@
 // and can be replayed from the "?" button in the top bar.
 
 // Bump when steps are added, so players who saw an older tour get the new steps once.
-export const TOUR_VERSION = 2;
+export const TOUR_VERSION = 3;
 
 // `addedIn` marks the tour version a step first appeared in (1 when left out).
 export const TOUR_STEPS = [
@@ -40,6 +40,18 @@ export const TOUR_STEPS = [
     title: "Track and review",
     text: "Browse lists every internship and tracks each application's stage, notes, and interview dates. Stats shows how your search is going.",
     addedIn: 2,
+  },
+  {
+    targets: ["#browse-tab"],
+    title: "Apply in time, then prepare",
+    text: "In Browse, Saved puts newer postings first under ⏳ Apply soon, since those close fastest. Reached an online assessment or interview? Open 📝 Details for a prep checklist.",
+    addedIn: 3,
+  },
+  {
+    targets: ["#friends-tab"],
+    title: "Bring your friends",
+    text: "Log in and share your friend code to compare scores, race to a goal, and cheer each other on. Friends never see your applications, notes, or answers.",
+    addedIn: 3,
   },
   {
     targets: ["#answers-button"],
