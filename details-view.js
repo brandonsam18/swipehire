@@ -1,17 +1,25 @@
-// The Details panel for one application: notes and dated events (interviews,
-// assessments, follow-ups). Edits save as the player types.
+// The Details panel for one application: interview prep (at the OA and
+// Interview stages), notes, and dated events (interviews, assessments,
+// follow-ups). Edits save as the player types.
 import { activity, saveActivity } from "./activity.js";
 import { EVENT_TYPES, MAX_NOTES_LENGTH, eventType, newEvent } from "./application-details.js";
 import { buildIcs, calendarEvent, googleCalendarUrl, icsFileName } from "./calendar.js";
+import { showToast } from "./celebrate.js";
 import { saveFile } from "./download.js";
+import { currentStage } from "./game.js";
+import { MAX_PREP_NOTES_LENGTH, PREP_CHECKLISTS, PREP_REWARD, prepItems, prepKind, prepProgress, withPrepItem } from "./prep.js";
 
 const detailsDialog = document.getElementById("details-dialog");
 const notesInput = document.getElementById("details-notes");
 const eventList = document.getElementById("details-events");
+const prepSection = document.getElementById("details-prep");
+const prepList = document.getElementById("prep-items");
+const prepNotesInput = document.getElementById("prep-notes");
 
 let currentPostingId = null;
 let currentPostingUrl = "";
 let onDetailsChange = () => {};
+let onPrepChange = () => {};
 
 function createElement(tag, className, text) {
   const element = document.createElement(tag);
@@ -124,6 +132,49 @@ function createEventRow(event) {
   return row;
 }
 
+// ---------- Interview prep ----------
+
+function renderPrep() {
+  const application = currentApplication();
+  const kind = prepKind(currentStage(application));
+  prepSection.hidden = !kind;
+  if (!kind) return;
+  const progress = prepProgress(application, kind);
+  document.getElementById("prep-heading").textContent = `🎯 ${PREP_CHECKLISTS[kind].title}`;
+  document.getElementById("prep-count").textContent = progress.complete ? `✓ ${progress.done}/${progress.total} done` : `${progress.done}/${progress.total}`;
+  const checked = new Set(application.prep?.[kind] ?? []);
+  prepList.replaceChildren(
+    ...prepItems(kind, application).map((item) => {
+      const row = createElement("li", "prep-item");
+      const label = createElement("label", "prep-label");
+      const checkbox = createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = checked.has(item.id);
+      const text = createElement("span", "prep-text");
+      text.append(createElement("span", "", item.text));
+      if (item.tip) text.append(createElement("span", "prep-tip", `Try: ${item.tip}`));
+      label.append(checkbox, text);
+      checkbox.addEventListener("change", () => togglePrepItem(kind, item.id, checkbox.checked));
+      row.append(label);
+      return row;
+    }),
+  );
+}
+
+function togglePrepItem(kind, itemId, checked) {
+  const wasComplete = prepProgress(currentApplication(), kind).complete;
+  activity.applied[currentPostingId] = withPrepItem(currentApplication(), kind, itemId, checked);
+  const nowComplete = prepProgress(currentApplication(), kind).complete;
+  saveActivity();
+  onPrepChange();
+  renderPrep();
+  if (nowComplete && !wasComplete) {
+    showToast(`🎯 Prep complete! +${PREP_REWARD.xp} XP · +${PREP_REWARD.coins} coins. Good luck!`, "trophy");
+  }
+}
+
+// ---------- Dates ----------
+
 function renderEvents() {
   const events = currentApplication().events ?? [];
   eventList.replaceChildren(...events.map(createEventRow));
@@ -148,14 +199,26 @@ export function openDetails(posting) {
   document.getElementById("details-heading").textContent = `📝 ${posting.company_name}`;
   document.getElementById("details-subtitle").textContent = posting.title;
   notesInput.value = application.notes ?? "";
+  prepNotesInput.value = application.prepNotes ?? "";
+  renderPrep();
   renderEvents();
   detailsDialog.showModal();
 }
 
-/** Wires up the panel. `changed()` runs after every edit, to redraw the Upcoming card. */
-export function setUpDetails({ changed }) {
+/**
+ * Wires up the panel. `changed()` runs after every edit, to redraw the
+ * Upcoming card; `prepChanged()` after a prep item is checked or unchecked,
+ * to update XP, coins, and the prep count on the application.
+ */
+export function setUpDetails({ changed, prepChanged }) {
   onDetailsChange = changed;
+  onPrepChange = prepChanged;
   notesInput.maxLength = MAX_NOTES_LENGTH;
+  prepNotesInput.maxLength = MAX_PREP_NOTES_LENGTH;
+  prepNotesInput.addEventListener("input", () => {
+    currentApplication().prepNotes = prepNotesInput.value;
+    detailsChanged();
+  });
   notesInput.addEventListener("input", () => {
     currentApplication().notes = notesInput.value;
     detailsChanged();

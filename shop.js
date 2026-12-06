@@ -44,6 +44,7 @@ export function coinsEarned(progress) {
     (progress.level - 1) * COINS.perLevelUp +
     (progress.stageCoins ?? 0) +
     (progress.followUpCoins ?? 0) +
+    (progress.prepCoins ?? 0) +
     (progress.weeklyCoins ?? 0)
   );
 }

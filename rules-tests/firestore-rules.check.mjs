@@ -247,3 +247,16 @@ test("profiles can share up to 10 moments", async () => {
   assert.ok((await write("brandon", "profiles/brandon", profile({ moments: [moment] }))).ok);
   assert.equal((await write("brandon", "profiles/brandon", profile({ moments: Array(11).fill(moment) }))).ok, false);
 });
+
+test("reminder settings are owner-only, with a valid hour and at most 5 devices", async () => {
+  const device = { endpoint: "https://web.push.apple.com/abc", p256dh: "key", auth: "secret" };
+  const reminder = (overrides = {}) => ({ hour: 9, timeZone: "America/Chicago", subscriptions: [device], currentStreak: 4, streakLastDay: "2026-12-04", lastAppliedDay: "2026-12-04", ...overrides });
+  assert.ok((await write("brandon", "reminders/brandon", reminder())).ok);
+  assert.ok((await read("brandon", "reminders/brandon")).ok);
+  assert.equal((await read("friend", "reminders/brandon")).ok, false, "nobody else sees your devices or reminder time");
+  assert.equal((await write("friend", "reminders/brandon", reminder())).ok, false);
+  assert.equal((await write("brandon", "reminders/brandon", reminder({ hour: 24 }))).ok, false);
+  assert.equal((await write("brandon", "reminders/brandon", reminder({ subscriptions: Array(6).fill(device) }))).ok, false);
+  assert.equal((await write("brandon", "reminders/brandon", reminder({ applied: {} }))).ok, false);
+  assert.ok((await remove("brandon", "reminders/brandon")).ok);
+});

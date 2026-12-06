@@ -1,6 +1,7 @@
 // Game rules: XP, levels, streaks, daily quests, and trophies.
 // Everything is calculated from the player's saved activity, so un-marking an
 // application takes its XP back and nothing can get out of sync.
+import { PREP_REWARD, completedPrepCount } from "./prep.js";
 import { WEEKLY_REWARD, weeklyProgress } from "./weekly.js";
 
 const XP_PER_APPLICATION = 100;
@@ -237,11 +238,13 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
   for (const application of applications) stageCounts[currentStage(application)] += 1;
 
   const followUps = followUpCount(applications);
+  const prepDone = completedPrepCount(applications);
   const weekly = weeklyProgress(applications, savedDates, now);
   const xp =
     weekly.challengesDone * WEEKLY_REWARD.xp +
     stageReward.xp +
     followUps * FOLLOW_UP_REWARD.xp +
+    prepDone * PREP_REWARD.xp +
     stats.applicationCount * XP_PER_APPLICATION +
     stats.freshCount * XP_FRESH_BONUS +
     stats.saveCount * XP_PER_SAVE +
@@ -261,6 +264,7 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     trophyCount: achievements.filter((achievement) => achievement.unlocked).length,
     stageCoins: stageReward.coins,
     followUpCoins: followUps * FOLLOW_UP_REWARD.coins,
+    prepCoins: prepDone * PREP_REWARD.coins,
     weekly,
     weeklyCoins: weekly.challengesDone * WEEKLY_REWARD.coins,
     stageCounts,

@@ -41,6 +41,9 @@ import { METRO_AREAS, STATE_NAMES, isRemoteUs, metroIdOf, stateCodeOf } from "./
 import { guessCompanyDomain, logoUrl } from "./logos.js";
 import { followUpNudges, withFollowUp, withRemindersOff, withSnooze } from "./nudges.js";
 import { cachePostings, readCachedPostings } from "./postings-cache.js";
+import { prepKind, prepProgress } from "./prep.js";
+import { publishReminderStatus, setReminderUser, setUpReminders, showReminderSettings } from "./reminders-view.js";
+import { reminderStatus } from "./reminders.js";
 import { openResume, refreshResume, setUpResume } from "./resume-view.js";
 import { matchPosting, resumeSkills, stateCodeFrom } from "./resume.js";
 import { ROLES, roleIdsOf } from "./roles.js";
@@ -611,6 +614,7 @@ function updateGame({ celebrate }) {
   activity.seen = { ...activity.seen, level: progress.level, seenAchievementIds: [...seenAchievementIds] };
   renderHud();
   publishScores();
+  publishReminderStatus();
 }
 
 // ---------- Discover (card deck) ----------
@@ -808,9 +812,16 @@ function createAnswersButton(posting) {
 
 // Opens the notes and dates for an application; a dot shows when it already has some.
 function createDetailsButton(posting, application) {
-  const button = createElement("button", "button button-secondary details-button", hasDetails(application) ? "📝 Details •" : "📝 Details");
+  // At the OA or Interview stage, the button shows how much prep is done.
+  const kind = prepKind(currentStage(application));
+  let text = hasDetails(application) ? "📝 Details •" : "📝 Details";
+  if (kind) {
+    const prep = prepProgress(application, kind);
+    text = `📝 Details · 🎯 ${prep.complete ? "✓" : `${prep.done}/${prep.total}`}`;
+  }
+  const button = createElement("button", "button button-secondary details-button", text);
   button.type = "button";
-  button.setAttribute("aria-label", `Notes and dates for your application to ${posting.company_name}`);
+  button.setAttribute("aria-label", `${kind ? "Prep, notes," : "Notes"} and dates for your application to ${posting.company_name}`);
   button.addEventListener("click", () => openDetails(posting));
   return button;
 }
@@ -926,7 +937,8 @@ function changeStage(posting, stageId) {
   if (stageId === "rejected" && newlyReached) {
     showToast(`${stage.icon} Rejected by ${posting.company_name}. Every no gets you closer to a yes.  +${stage.xp} XP`, "info");
   } else if (newlyReached) {
-    showToast(`${stage.icon} ${stage.name} with ${posting.company_name}!  +${stage.xp} XP · +${stage.coins} 🪙`, "trophy");
+    const prepHint = prepKind(stageId) ? " Your prep checklist is in 📝 Details." : "";
+    showToast(`${stage.icon} ${stage.name} with ${posting.company_name}!  +${stage.xp} XP · +${stage.coins} 🪙${prepHint}`, "trophy");
     if (stageId === "offer") {
       burstConfetti();
       playCelebration(activity.wallet.celebration);
@@ -1317,6 +1329,7 @@ async function handleUserChanged(user) {
   undoStack.length = 0;
   progress = null;
   setFriendsUser(currentUser);
+  setReminderUser(currentUser);
   updateGame({ celebrate: false });
   refreshAnswers();
   showSavedSchoolYear();
@@ -1464,7 +1477,13 @@ document.getElementById("shop-button").addEventListener("click", () => openShop(
 document.getElementById("tour-button").addEventListener("click", () => runTour());
 document.getElementById("answers-button").addEventListener("click", () => openAnswers());
 setUpAnswers();
-setUpDetails({ changed: renderUpcoming });
+setUpDetails({
+  changed: renderUpcoming,
+  prepChanged: () => {
+    updateGame({ celebrate: true });
+    render();
+  },
+});
 setUpJobDetails({
   createTags,
   createApplyLink,
@@ -1499,6 +1518,9 @@ setUpFriends({
   challengeResults: () => activity.wallet.challenges,
   showLogin: () => showWelcomeScreen({ closable: true }),
 });
+setUpReminders({
+  currentStatus: () => reminderStatus(progress, Object.values(appliedPostings)),
+});
 setUpResume({
   changed: () => {
     clearMatches();
@@ -1532,6 +1554,7 @@ trophyDialog.addEventListener("click", (event) => {
 document.addEventListener("keydown", handleKeyDown);
 accountButton.addEventListener("click", () => {
   if (currentUser) {
+    showReminderSettings();
     accountDialog.showModal();
   } else {
     showWelcomeScreen({ closable: true });

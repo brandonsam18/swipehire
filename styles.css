@@ -3799,6 +3799,55 @@ body.splash-open {
   color: var(--muted);
 }
 
+/* Morning reminder setting */
+
+.reminder-settings:not(:empty) {
+  margin: 0 0 16px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.reminder-heading {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.reminder-text,
+.reminder-message {
+  margin: 0 0 10px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.reminder-message {
+  margin: 8px 0 0;
+  color: var(--text);
+}
+
+.reminder-message:empty {
+  display: none;
+}
+
+.reminder-toggle,
+.reminder-time {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-weight: 600;
+}
+
+.reminder-toggle input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+
+.reminder-time select {
+  width: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -3933,4 +3982,76 @@ body.splash-open {
 .moment-cheers {
   margin-top: 2px;
   color: var(--text);
+}
+
+/* Interview prep (in the Details panel) */
+
+.prep-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.prep-count {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.prep-reward {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.prep-items {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.prep-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.prep-label:hover {
+  background: var(--surface-muted);
+}
+
+.prep-label input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  accent-color: var(--accent);
+}
+
+.prep-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.prep-label input:checked + .prep-text > span:first-child {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.prep-tip {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.prep-notes-label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
 }

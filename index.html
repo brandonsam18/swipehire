@@ -378,7 +378,7 @@
           <ul id="freeze-list" class="shop-list"></ul>
         </section>
 
-        <p class="shop-earn-hint">Earn coins by applying (10, +5 if fresh), saving (2), finishing quests (25), unlocking trophies (50), leveling up (100), and winning friend challenges (150).</p>
+        <p class="shop-earn-hint">Earn coins by applying (10, +5 if fresh), saving (2), finishing quests (25), unlocking trophies (50), leveling up (100), finishing interview prep (15), and winning friend challenges (150).</p>
       </div>
 
       <div id="locker-panel" role="tabpanel" hidden>
@@ -415,6 +415,17 @@
         </div>
         <button id="details-close" class="icon-button" type="button" aria-label="Close details">✕</button>
       </div>
+
+      <section id="details-prep" class="shop-section prep-section" aria-labelledby="prep-heading" hidden>
+        <div class="prep-header">
+          <h3 id="prep-heading" class="shop-section-title"></h3>
+          <span id="prep-count" class="prep-count"></span>
+        </div>
+        <p class="prep-reward">Finish the checklist for +75 XP and +15 coins.</p>
+        <ul id="prep-items" class="prep-items"></ul>
+        <label class="prep-notes-label" for="prep-notes">Prep notes</label>
+        <textarea id="prep-notes" class="answer-text details-notes" rows="4" placeholder="Your “tell me about yourself”, stories to tell, questions to ask them…"></textarea>
+      </section>
 
       <section class="shop-section">
         <label class="shop-section-title" for="details-notes">Notes</label>
@@ -495,6 +506,7 @@
       <p class="account-label">Logged in as</p>
       <p id="account-email" class="account-email"></p>
       <p id="sync-status" class="sync-status" aria-live="polite"></p>
+      <section id="reminder-settings" class="reminder-settings" aria-label="Morning reminder"></section>
       <button id="log-out-button" class="button button-secondary" type="button">Log out</button>
     </dialog>
 

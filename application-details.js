@@ -22,9 +22,14 @@ export function newEvent(typeId = "interview") {
   return { id: `event-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, type: typeId, at: "", label: "" };
 }
 
-/** Whether an application has notes or dates worth warning about before they're deleted. */
+/** Whether an application has notes, dates, or prep worth warning about before they're deleted. */
 export function hasDetails(application) {
-  return Boolean(application?.notes?.trim()) || (application?.events ?? []).some((event) => event.at);
+  return (
+    Boolean(application?.notes?.trim()) ||
+    Boolean(application?.prepNotes?.trim()) ||
+    (application?.events ?? []).some((event) => event.at) ||
+    Object.values(application?.prep ?? {}).some((checked) => checked.length > 0)
+  );
 }
 
 /**
