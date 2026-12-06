@@ -47,8 +47,6 @@ import { openOwnPosting, setUpOwnPostings } from "./own-postings-view.js";
 import { OWN_SOURCE, ownPosting, similarPostings } from "./own-postings.js";
 import { cachePostings, readCachedPostings } from "./postings-cache.js";
 import { prepKind, prepProgress } from "./prep.js";
-import { publishReminderStatus, setReminderUser, setUpReminders, showReminderSettings } from "./reminders-view.js";
-import { reminderStatus } from "./reminders.js";
 import { openResume, refreshResume, setUpResume } from "./resume-view.js";
 import { matchPosting, resumeSkills, stateCodeFrom } from "./resume.js";
 import { ROLES, roleIdsOf } from "./roles.js";
@@ -732,7 +730,6 @@ function updateGame({ celebrate }) {
   activity.seen = { ...activity.seen, level: progress.level, seenAchievementIds: [...seenAchievementIds] };
   renderHud();
   publishScores();
-  publishReminderStatus();
 }
 
 // ---------- Discover (card deck) ----------
@@ -1584,7 +1581,6 @@ async function handleUserChanged(user) {
   refreshOwnPostings();
   progress = null;
   setFriendsUser(currentUser);
-  setReminderUser(currentUser);
   updateGame({ celebrate: false });
   refreshAnswers();
   showSavedSchoolYear();
@@ -1793,9 +1789,6 @@ setUpFriends({
   challengeResults: () => activity.wallet.challenges,
   showLogin: () => showWelcomeScreen({ closable: true }),
 });
-setUpReminders({
-  currentStatus: () => reminderStatus(progress, Object.values(appliedPostings)),
-});
 setUpResume({
   changed: () => {
     clearMatches();
@@ -1829,7 +1822,6 @@ trophyDialog.addEventListener("click", (event) => {
 document.addEventListener("keydown", handleKeyDown);
 accountButton.addEventListener("click", () => {
   if (currentUser) {
-    showReminderSettings();
     accountDialog.showModal();
   } else {
     showWelcomeScreen({ closable: true });

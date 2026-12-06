@@ -142,22 +142,5 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/profiles/$(request.resource.data.to)).data.friends;
       allow delete: if signedIn() && request.auth.uid in [resource.data.from, resource.data.to];
     }
-
-    // Morning reminder settings: the hour, time zone, this player's devices
-    // (push subscriptions), and the streak details the reminder mentions. Only the
-    // owner can read or write it; the hourly job reads it with its own server key.
-    match /reminders/{userId} {
-      allow read, delete: if signedIn() && request.auth.uid == userId;
-      allow create, update: if signedIn() && request.auth.uid == userId && validReminder(request.resource.data);
-    }
-
-    function validReminder(data) {
-      return data.keys().hasOnly(["hour", "timeZone", "subscriptions", "currentStreak", "streakLastDay",
-                                  "lastAppliedDay", "lastSentDay", "updatedAt"])
-        && data.hour is int && data.hour >= 0 && data.hour <= 23
-        && data.timeZone is string && data.timeZone.size() <= 64
-        && data.subscriptions is list && data.subscriptions.size() <= 5
-        && data.get("currentStreak", 0) is int;
-    }
   }
 }
