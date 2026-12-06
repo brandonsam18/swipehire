@@ -313,6 +313,10 @@
           </div>
           <p id="summary" class="summary" aria-live="polite"></p>
         </div>
+        <div class="own-row">
+          <button id="own-add-button" class="button button-secondary" type="button">+ Add an internship</button>
+          <span class="own-row-hint">Found one on Handshake, LinkedIn, or somewhere else? Track it here too.</span>
+        </div>
         <div id="pipeline" class="pipeline" role="group" aria-label="Show applications at one stage" hidden></div>
         <div id="export-browse-row" class="stats-toolbar" hidden>
           <button id="export-browse-button" class="button button-secondary" type="button">⬇️ Download spreadsheet</button>
@@ -476,6 +480,34 @@
       <div class="answer-buttons">
         <button id="resume-done" class="button applied-button" type="button">Done</button>
       </div>
+    </dialog>
+
+    <dialog id="own-dialog" class="trophy-dialog own-dialog" aria-labelledby="own-heading">
+      <div class="dialog-header">
+        <h2 id="own-heading">Add an internship</h2>
+        <button id="own-close" class="icon-button" type="button" aria-label="Close this form">✕</button>
+      </div>
+      <p id="own-intro" class="answers-warning">For internships you found somewhere else. Only you can see them.</p>
+      <form id="own-form" class="own-form" novalidate>
+        <label class="own-field">Company<input class="answer-input" name="company" maxlength="80" autocomplete="off" /></label>
+        <label class="own-field">Role<input class="answer-input" name="title" maxlength="120" autocomplete="off" placeholder="Software Engineering Intern" /></label>
+        <label class="own-field">Link (optional)<input class="answer-input" name="url" maxlength="2000" inputmode="url" autocomplete="off" autocapitalize="none" placeholder="Paste the posting's web address" /></label>
+        <label class="own-field">Location (optional)<input class="answer-input" name="location" maxlength="80" autocomplete="off" placeholder="Chicago, IL or Remote" /></label>
+        <label class="own-field">Found on (optional)<select class="answer-input" name="foundOn"><option value="">Not set</option></select></label>
+        <label class="own-field">Field<select class="answer-input" name="fieldId"><option value="">Guess from the role</option></select></label>
+        <fieldset id="own-status-row" class="own-status">
+          <legend>Where are you with it?</legend>
+          <label><input type="radio" name="status" value="applied" checked /> ✓ I applied</label>
+          <label><input type="radio" name="status" value="saved" /> ★ Save for later</label>
+        </fieldset>
+        <label id="own-date-row" class="own-field">Applied on<input class="answer-input" name="appliedOn" type="date" /></label>
+        <p id="own-error" class="own-error" role="alert"></p>
+        <div id="own-similar" class="own-similar" hidden></div>
+        <div class="own-actions">
+          <button id="own-submit" class="button applied-button" type="submit">Add internship</button>
+          <button id="own-delete" class="button button-secondary" type="button" hidden>Delete</button>
+        </div>
+      </form>
     </dialog>
 
     <dialog id="job-dialog" class="trophy-dialog job-dialog" aria-labelledby="job-title">

@@ -4235,3 +4235,121 @@ body.splash-open {
     display: none;
   }
 }
+
+/* Internships the player adds */
+
+.own-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+}
+
+.own-row-hint {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.own-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.own-field {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Text under 16px makes iPhones zoom in when a field is tapped. */
+.own-form .answer-input {
+  font-size: 1rem;
+}
+
+.own-status,
+.own-error,
+.own-similar,
+.own-actions {
+  grid-column: 1 / -1;
+}
+
+.own-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.own-status legend {
+  margin-bottom: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.own-status label {
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.own-error {
+  margin: 0;
+  font-weight: 600;
+}
+
+.own-error:empty {
+  display: none;
+}
+
+.own-similar {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+
+.own-similar-title {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+
+.own-similar-list {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.own-similar-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.own-similar-item .button {
+  flex-shrink: 0;
+}
+
+.own-similar-text {
+  display: grid;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+
+.own-actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .own-form {
+    grid-template-columns: 1fr;
+  }
+}

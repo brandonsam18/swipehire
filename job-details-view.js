@@ -68,7 +68,7 @@ function showDescription(posting, { text, source }) {
   descriptionBox.hidden = !text;
   if (!text) {
     const notes = {
-      none: `${posting.company_name}'s job site doesn't share descriptions with other apps. Tap Apply to read it there.`,
+      none: posting.source === "own" ? "You added this internship, so there's no description here." : `${posting.company_name}'s job site doesn't share descriptions with other apps. Tap Apply to read it there.`,
       adzuna: "There's no preview saved for this posting yet (newer postings have one). Tap Apply to read it on the company's site.",
       live: "No description was found for this posting. Tap Apply to read it on the company's site.",
     };
@@ -107,10 +107,11 @@ function renderActions(posting) {
     dialog.close();
     helpers.openAnswers(posting);
   });
-  const apply = posting.active
-    ? helpers.createApplyLink(posting, "button applied-button")
-    : createElement("span", "button button-secondary closed-label", "Posting closed");
-  actions.replaceChildren(apply, saveButton, answersButton);
+  // An internship the player added may have no link, and Edit is where it's deleted.
+  const buttons = posting.source === "own" ? [helpers.createEditButton(posting, () => dialog.close()), answersButton] : [saveButton, answersButton];
+  if (!posting.active) buttons.unshift(createElement("span", "button button-secondary closed-label", "Posting closed"));
+  else if (posting.url) buttons.unshift(helpers.createApplyLink(posting, "button applied-button"));
+  actions.replaceChildren(...buttons);
 }
 
 /** Opens the Job details panel for a posting. */
@@ -121,7 +122,7 @@ export function openJobDetails(posting) {
   document.getElementById("job-tags").replaceChildren(helpers.createTags(posting));
   // "Posted today" / "Posted yesterday", but dates keep their capital: "Posted Apr 13".
   const age = helpers.formatPostedAge(posting);
-  document.getElementById("job-posted").textContent = `Posted ${/^(Today|Yesterday)$/.test(age) ? age.toLowerCase() : age}`;
+  document.getElementById("job-posted").textContent = `${posting.source === "own" ? "Added" : "Posted"} ${/^(Today|Yesterday)$/.test(age) ? age.toLowerCase() : age}`;
   renderActions(posting);
   dialog.showModal();
   renderDescription(posting);

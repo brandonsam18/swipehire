@@ -41,6 +41,8 @@ import { createJobDetailsButton, openJobDetails, setUpJobDetails } from "./job-d
 import { METRO_AREAS, STATE_NAMES, isRemoteUs, metroIdOf, stateCodeOf } from "./locations.js";
 import { guessCompanyDomain, logoUrl } from "./logos.js";
 import { followUpNudges, withFollowUp, withRemindersOff, withSnooze } from "./nudges.js";
+import { openOwnPosting, setUpOwnPostings } from "./own-postings-view.js";
+import { OWN_SOURCE, ownPosting, similarPostings } from "./own-postings.js";
 import { cachePostings, readCachedPostings } from "./postings-cache.js";
 import { prepKind, prepProgress } from "./prep.js";
 import { publishReminderStatus, setReminderUser, setUpReminders, showReminderSettings } from "./reminders-view.js";
@@ -203,6 +205,11 @@ function formatPostedAge(posting) {
   return formatDate(new Date(posting.date_posted * 1000));
 }
 
+/** Whether the player added this internship themselves (see own-postings.js). */
+function isOwn(posting) {
+  return posting.source === OWN_SOURCE;
+}
+
 function avatarColor(companyName) {
   let hash = 0;
   for (const character of companyName) {
@@ -321,6 +328,11 @@ function createTags(posting) {
   const sponsorshipText = SPONSORSHIP_TAGS[posting.sponsorship];
   if (sponsorshipText) tags.append(createTag(sponsorshipText, "tag-warning"));
   if (isUnderclassPick(posting.yearInfo, yearSelect.value)) tags.append(createTag("🌱 For underclassmen", "tag-underclass"));
+  // Nobody knows how old an internship the player added is, so it gets no age tags.
+  if (isOwn(posting)) {
+    tags.append(createTag(posting.foundOn ? `Added by you · ${posting.foundOn}` : "Added by you", "tag-requirement"));
+    return tags;
+  }
   if (posting.active && postingAgeDays(posting) < FRESH_POSTING_DAYS) tags.append(createTag("✨ Fresh · +25 XP", "tag-new"));
   if (applySoon(posting)) {
     tags.append(createTag(`⏳ Apply soon · ${ageText(postingAgeInDays(posting))}`, "tag-warning"));
@@ -351,10 +363,10 @@ function createApplyLink(posting, className) {
 
 // ---------- Actions ----------
 
-function markApplied(posting) {
-  const application = {
-    at: new Date().toISOString(),
-    fresh: postingAgeDays(posting) < FRESH_POSTING_DAYS,
+// What an application remembers about its posting.
+function postingFacts(posting) {
+  const match = matchFor(posting);
+  return {
     // Fields without specific roles count as one kind of role, so the Explorer trophy works in every field.
     roleIds: posting.roleIds.size > 0 ? [...posting.roleIds] : [`field:${posting.fieldId}`],
     metroIds: [...posting.metroIds],
@@ -363,9 +375,16 @@ function markApplied(posting) {
     title: posting.title,
     // Kept for weekly challenges ("3 different fields", "70%+ matches").
     fieldId: posting.fieldId,
+    ...(match ? { match: match.score } : {}),
   };
-  const match = matchFor(posting);
-  if (match) application.match = match.score;
+}
+
+function markApplied(posting, at = new Date().toISOString()) {
+  const application = {
+    at,
+    fresh: !isOwn(posting) && new Date(at).getTime() / 1000 - posting.date_posted < FRESH_POSTING_DAYS * 86400,
+    ...postingFacts(posting),
+  };
   appliedPostings[posting.id] = application;
   showToast(`✓ Applied to ${posting.company_name}  +${applicationXp(application)} XP · +${applicationCoins(application)} 🪙`, "xp");
   playCelebration(activity.wallet.celebration);
@@ -389,6 +408,11 @@ function toggleApplied(posting) {
     const message = `Un-mark ${posting.company_name} as applied? This also deletes its notes and dates, and can't be undone.`;
     if (hasDetails(application) && !window.confirm(message)) return;
     delete appliedPostings[posting.id];
+    if (isOwn(posting)) {
+      // Back to Saved, since nothing else lists it.
+      savedPostings[posting.id] ??= new Date().toISOString();
+      showToast(`Moved ${posting.company_name} back to Saved`, "info");
+    }
   } else {
     markApplied(posting);
   }
@@ -404,10 +428,100 @@ function toggleSaved(posting) {
   afterActivityChange();
 }
 
+// ---------- Internships the player added (see own-postings.js) ----------
+
+// Puts the player's own internships in with the rest, after either changes.
+function refreshOwnPostings() {
+  for (const [id, posting] of postingsById) if (isOwn(posting)) postingsById.delete(id);
+  for (const [id, own] of Object.entries(activity.own)) {
+    matchCache.delete(id);
+    postingsById.set(id, enrichPosting(ownPosting(id, own)));
+  }
+}
+
+function ownPostings() {
+  return Object.keys(activity.own).map((id) => postingsById.get(id)).filter(Boolean);
+}
+
+// Opens the right tab at a posting, clearing the search and filters if they'd hide it.
+function showInBrowse(posting) {
+  if (!matchesFilters(posting)) {
+    searchInput.value = "";
+    for (const select of [fieldSelect, locationSelect, degreeSelect, termSelect]) select.value = "all";
+    updateRoleSelect();
+    showToast("Cleared your search and filters so you can see it", "info");
+  }
+  const status = posting.id in appliedPostings ? "applied" : "saved";
+  selectStatusTab([...statusTabs].find((tab) => tab.dataset.status === status));
+  postingList.querySelector(`[data-posting-id="${CSS.escape(posting.id)}"]`)?.scrollIntoView({ block: "center" });
+}
+
+// Tracks a posting as applied (`at`) or, with no date, saved.
+function trackFromForm(posting, at) {
+  if (posting.id in appliedPostings) {
+    showToast(`You already applied to this one at ${posting.company_name}`, "info");
+  } else if (at) {
+    markApplied(posting, at);
+    afterActivityChange();
+  } else if (posting.id in savedPostings) {
+    showToast(`You already saved this one at ${posting.company_name}`, "info");
+  } else {
+    markSaved(posting);
+    afterActivityChange();
+  }
+  showInBrowse(posting);
+}
+
+function addOwnPosting(details, at) {
+  const id = `own-${crypto.randomUUID()}`;
+  activity.own[id] = { ...details, addedAt: new Date().toISOString() };
+  refreshOwnPostings();
+  trackFromForm(postingsById.get(id), at);
+}
+
+function updateOwnPosting(id, details, at) {
+  activity.own[id] = { ...activity.own[id], ...details };
+  refreshOwnPostings();
+  const posting = postingsById.get(id);
+  const application = appliedPostings[id];
+  if (application) appliedPostings[id] = { ...application, ...postingFacts(posting), at: at ?? application.at };
+  showToast(`✓ Saved your changes to ${posting.company_name}`, "info");
+  afterActivityChange();
+  showInBrowse(posting);
+}
+
+function removeOwnPosting(id) {
+  const { company } = activity.own[id];
+  const extra = id in appliedPostings ? " Its stage, notes, dates, and XP go too." : "";
+  if (!window.confirm(`Delete ${company}?${extra} This can't be undone.`)) return false;
+  for (const store of [activity.own, appliedPostings, savedPostings]) delete store[id];
+  refreshOwnPostings();
+  showToast(`Deleted ${company}`, "info");
+  afterActivityChange();
+  return true;
+}
+
+function createEditButton(posting, beforeOpening = () => {}) {
+  const button = createElement("button", "button button-secondary", "✏️ Edit");
+  button.type = "button";
+  button.setAttribute("aria-label", `Edit or delete ${posting.title} at ${posting.company_name}`);
+  button.addEventListener("click", () => {
+    beforeOpening();
+    openOwnPosting({ id: posting.id, own: activity.own[posting.id], application: appliedPostings[posting.id] });
+  });
+  return button;
+}
+
+function trackingStatus(posting) {
+  if (posting.id in appliedPostings) return "✓ Applied";
+  if (posting.id in savedPostings) return "★ Saved";
+  return posting.active ? "" : "🔒 Closed";
+}
+
 const SWIPE_ACTIONS = {
   left: { store: passedPostings, act: (posting) => (passedPostings[posting.id] = new Date().toISOString()) },
   right: { store: savedPostings, act: markSaved },
-  up: { store: appliedPostings, act: markApplied },
+  up: { store: appliedPostings, act: (posting) => markApplied(posting) },
 };
 
 function handleSwipe(posting, direction) {
@@ -743,6 +857,7 @@ function createPostingItem(posting) {
   const isSaved = posting.id in savedPostings;
   const isClosed = !posting.active;
   const item = createElement("li", "posting");
+  item.dataset.postingId = posting.id;
   item.classList.toggle("applied", Boolean(application));
   item.classList.toggle("closed", isClosed);
 
@@ -776,9 +891,10 @@ function createPostingItem(posting) {
   const applyControl = isClosed
     ? createElement("span", "button button-secondary closed-label", "Posting closed")
     : createApplyLink(posting, "button button-secondary");
-  buttons.append(applyControl, createJobDetailsButton(posting), createAnswersButton(posting), saveButton, appliedButton);
+  if (isClosed || posting.url) buttons.append(applyControl);
+  buttons.append(createJobDetailsButton(posting), createAnswersButton(posting), isOwn(posting) ? createEditButton(posting) : saveButton, appliedButton);
   const actions = createElement("div", "posting-actions");
-  actions.append(createElement("span", "posted", formatPostedAge(posting)), buttons);
+  actions.append(createElement("span", "posted", isOwn(posting) ? `Added ${formatDate(new Date(posting.date_posted * 1000))}` : formatPostedAge(posting)), buttons);
 
   item.append(createAvatar(posting), info, actions);
   return item;
@@ -895,7 +1011,8 @@ function renderNudges() {
 // ---------- Apply soon (saved postings likely to close; see apply-soon.js) ----------
 
 function applySoon(posting) {
-  return isApplySoon(posting, { saved: posting.id in savedPostings, applied: posting.id in appliedPostings });
+  // It goes by how long a posting has been up, which nobody knows for the player's own.
+  return !isOwn(posting) && isApplySoon(posting, { saved: posting.id in savedPostings, applied: posting.id in appliedPostings });
 }
 
 function applySoonCount() {
@@ -1041,7 +1158,7 @@ function createSkeletonItem() {
 }
 
 const EMPTY_LIST_TEXT = {
-  applied: "No applications yet. Swipe up in Discover or press \"Mark applied\" after you apply.",
+  applied: "No applications yet. Swipe up in Discover or press \"Mark applied\" after you apply. Applied somewhere else? Use + Add an internship.",
   saved: "Nothing saved yet. Swipe right in Discover or press ☆ to save postings for later.",
   all: "No internships match these filters. Try clearing the search or picking \"Anywhere\".",
 };
@@ -1058,7 +1175,9 @@ function trackedPostings() {
 function renderBrowse() {
   if (!postingsLoaded) return;
   renderPipeline();
-  const source = statusFilter === "all" ? allPostings : trackedPostings();
+  const own = ownPostings();
+  const everything = own.length > 0 ? [...own, ...allPostings].sort((a, b) => b.date_posted - a.date_posted) : allPostings;
+  const source = statusFilter === "all" ? everything : trackedPostings();
   const matching = sortPostings(source.filter((posting) => matchesFilters(posting) && matchesStatus(posting)));
   const noun = matching.length === 1 ? "internship" : "internships";
   summary.textContent = `${matching.length.toLocaleString()} ${noun}`;
@@ -1213,9 +1332,10 @@ function enrichPosting(posting) {
   posting.stateCodes = new Set(posting.locations.map(stateCodeOf).filter(Boolean));
   posting.metroIds = new Set(posting.locations.map(metroIdOf).filter(Boolean));
   posting.isRemoteUs = posting.locations.some(isRemoteUs);
-  posting.fieldId = fieldIdOf(posting);
-  // The role list describes computing jobs, so only SimplifyJobs postings get roles.
-  posting.roleIds = new Set(posting.source === "adzuna" ? [] : roleIdsOf(posting));
+  if (!isOwn(posting)) posting.fieldId = fieldIdOf(posting);
+  // The role list describes computing jobs, so only SimplifyJobs postings and the player's own computing ones get roles.
+  const hasRoles = isOwn(posting) ? posting.fieldId === "computing" : posting.source !== "adzuna";
+  posting.roleIds = new Set(hasRoles ? roleIdsOf(posting) : []);
   posting.yearInfo = yearInfo(posting);
   return posting;
 }
@@ -1244,6 +1364,7 @@ function useOpenPostings(openPostings) {
   allPostings = openPostings.map(enrichPosting).filter((posting) => posting.active).sort((a, b) => b.date_posted - a.date_posted);
   postingsById = new Map([...closedPostings, ...allPostings].map((posting) => [posting.id, posting]));
   clearMatches();
+  refreshOwnPostings();
   refillFilterOptions();
 }
 
@@ -1399,6 +1520,7 @@ async function handleUserChanged(user) {
   }
 
   undoStack.length = 0;
+  refreshOwnPostings();
   progress = null;
   setFriendsUser(currentUser);
   setReminderUser(currentUser);
@@ -1556,8 +1678,18 @@ setUpDetails({
     render();
   },
 });
+setUpOwnPostings({
+  findSimilar: (details) => similarPostings(postingsById.values(), details),
+  statusOf: trackingStatus,
+  add: addOwnPosting,
+  update: updateOwnPosting,
+  useListed: trackFromForm,
+  remove: removeOwnPosting,
+});
+document.getElementById("own-add-button").addEventListener("click", () => openOwnPosting());
 setUpJobDetails({
   createTags,
+  createEditButton,
   createApplyLink,
   formatPostedAge,
   isSaved: (posting) => posting.id in savedPostings,

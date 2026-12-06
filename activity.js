@@ -14,10 +14,11 @@ const GUEST_STORAGE_KEYS = {
   wallet: "wallet",
   answers: "savedAnswers",
   resume: "resume",
+  own: "ownPostings",
 };
 // Waits for a pause in swiping so a burst of swipes becomes one save.
 const CLOUD_SAVE_DELAY_MS = 800;
-const POSTING_STORES = ["applied", "saved", "passed"];
+const POSTING_STORES = ["applied", "saved", "passed", "own"];
 
 function emptySeen() {
   return { level: 1, seenAchievementIds: [] };
@@ -31,6 +32,8 @@ export const activity = {
   applied: {},
   saved: {},
   passed: {},
+  // Internships the player added themselves (see own-postings.js).
+  own: {},
   seen: emptySeen(),
   wallet: emptyWallet(),
   answers: emptyAnswers(),
@@ -172,6 +175,7 @@ export async function flushCloudSave() {
       applied: activity.applied,
       saved: activity.saved,
       passed: activity.passed,
+      own: activity.own,
       seen: activity.seen,
       wallet: activity.wallet,
       answers: activity.answers,
