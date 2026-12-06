@@ -35,14 +35,15 @@ service cloud.firestore {
 
     function validProfile(data) {
       return data.keys().hasOnly(["nickname", "friendCode", "friends", "level", "xp", "currentStreak", "bestStreak",
-                                  "weekKey", "weekApplications", "weeklyDone", "title", "updatedAt"])
+                                  "weekKey", "weekApplications", "weeklyDone", "title", "moments", "updatedAt"])
         && data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 24
         && data.friendCode is string && data.friendCode.size() <= 12
         && data.friends is list && data.friends.size() <= 100
         && data.level is int && data.xp is int
         && data.currentStreak is int && data.bestStreak is int
         && data.weekKey is string && data.weekApplications is int && data.weeklyDone is int
-        && (data.title == null || (data.title is string && data.title.size() <= 40));
+        && (data.title == null || (data.title is string && data.title.size() <= 40))
+        && data.get("moments", []) is list && data.get("moments", []).size() <= 10;
     }
 
     // Friend codes point to a player. Anyone signed in can look up one code
@@ -123,6 +124,22 @@ service cloud.firestore {
         && request.resource.data.get(side + "Count", 0) >= 0 && request.resource.data.get(side + "Count", 0) <= 1000
         && (request.resource.data.get(side + "ReachedAt", null) == null || request.resource.data.get(side + "ReachedAt", null) is string)
         && request.resource.data.get(side + "Seen", false) is bool;
+    }
+
+    // Cheers (👏) on a friend's moment, like a streak or level-up. Only a friend can
+    // cheer (they must be on the other player's friends list), only as themselves,
+    // and only the two players can see it. Either one can remove it.
+    match /cheers/{cheerId} {
+      allow read: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["from", "to", "fromName", "momentId", "createdAt"])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to != request.auth.uid
+        && request.resource.data.momentId is string && request.resource.data.momentId.size() <= 40
+        && cheerId == request.resource.data.from + "_" + request.resource.data.to + "_" + request.resource.data.momentId
+        && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 24
+        && request.auth.uid in get(/databases/$(database)/documents/profiles/$(request.resource.data.to)).data.friends;
+      allow delete: if signedIn() && request.auth.uid in [resource.data.from, resource.data.to];
     }
   }
 }

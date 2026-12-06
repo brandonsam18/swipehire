@@ -136,3 +136,31 @@ export async function deleteChallenge(challengeId) {
   const { db, doc, deleteDoc } = await services();
   await deleteDoc(doc(db, "challenges", challengeId));
 }
+
+// ---------- Cheers on friends' moments (see moments.js) ----------
+
+const cheerId = (from, to, momentId) => `${from}_${to}_${momentId}`;
+
+export async function sendCheer(from, to, fromName, momentId) {
+  const { db, doc, setDoc, serverTimestamp } = await services();
+  await setDoc(doc(db, "cheers", cheerId(from, to, momentId)), { from, to, fromName, momentId, createdAt: serverTimestamp() });
+}
+
+export function removeCheer(from, to, momentId) {
+  return deleteCheer(cheerId(from, to, momentId));
+}
+
+/** Cheers this player received ("to") and gave ("from"). */
+export async function myCheers(uid) {
+  const { db, collection, query, where, getDocs } = await services();
+  const [received, given] = await Promise.all(
+    ["to", "from"].map((field) => getDocs(query(collection(db, "cheers"), where(field, "==", uid)))),
+  );
+  const rows = (snapshot) => snapshot.docs.map((document) => ({ id: document.id, ...document.data() }));
+  return { received: rows(received), given: rows(given) };
+}
+
+export async function deleteCheer(id) {
+  const { db, doc, deleteDoc } = await services();
+  await deleteDoc(doc(db, "cheers", id));
+}

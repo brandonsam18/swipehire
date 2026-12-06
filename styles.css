@@ -3888,3 +3888,49 @@ body.splash-open {
     flex-wrap: wrap;
   }
 }
+
+/* Friend activity */
+
+.moments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.moment {
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.moment.you {
+  background: var(--accent-soft);
+}
+
+.moment-icon {
+  font-size: 1.4rem;
+  text-align: center;
+}
+
+.moment-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.moment-day,
+.moment-cheers {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.moment-cheers {
+  margin-top: 2px;
+  color: var(--text);
+}

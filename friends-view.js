@@ -1,6 +1,6 @@
 // The Friends tab: nickname and friend code, adding friends, requests, friend
-// challenges, and the leaderboard. Also keeps the player's score card (what
-// friends see) and their side of each challenge up to date.
+// activity with cheers, friend challenges, and the leaderboard. Also keeps the
+// player's score card (what friends see) and their side of each challenge up to date.
 import { copyText } from "./answers-view.js";
 import { showToast } from "./celebrate.js";
 import {
@@ -28,18 +28,23 @@ import {
   acceptRequest,
   claimFriendCode,
   deleteChallenge,
+  deleteCheer,
   deleteRequest,
   incomingRequests,
   loadFriendCards,
   loadMyCard,
   myChallenges,
+  myCheers,
   outgoingRequests,
   playerForCode,
+  removeCheer,
   saveMyCard,
   sendChallenge,
+  sendCheer,
   sendFriendRequest,
   updateMyChallengeSide,
 } from "./friends-api.js";
+import { activityFeed, momentIcon, momentText, nextMoments, yourMoment } from "./moments.js";
 import { weekEnd, weekKey } from "./weekly.js";
 
 // Waits for a pause in play before sharing new scores, so a burst of swipes is one save.
@@ -58,6 +63,9 @@ let pendingSent = [];
 // Challenges this player hasn't finished with yet, and the friend whose goal picker is open.
 let challenges = [];
 let challengePickerFor = null;
+// Cheers this player received, and the ones they gave (by friend and moment).
+let cheersReceived = [];
+let cheersGiven = new Set();
 let sortId = "week";
 let status = "idle"; // "idle", "loading", "ready", or "error"
 let errorMessage = "";
@@ -124,6 +132,7 @@ async function refresh() {
     incoming = received.filter((request) => request.status === "pending" && !friends.includes(request.from));
     pendingSent = sent.filter((request) => request.status === "pending");
     await syncChallenges();
+    await loadCheers();
     status = "ready";
   } catch (error) {
     status = "error";
@@ -136,7 +145,8 @@ async function refresh() {
 
 async function setUp(nickname) {
   const friendCode = await claimFriendCode(user.uid);
-  myCard = { ...app.currentScores(), nickname, friendCode, friends: [] };
+  const scores = app.currentScores();
+  myCard = { ...scores, nickname, friendCode, friends: [], moments: nextMoments({ level: scores.level, streakDays: app.streakDays() }) };
   await saveMyCard(user.uid, myCard);
   showToast(`👥 You're set up! Your friend code is ${friendCode}.`, "info");
   await refresh();
@@ -202,6 +212,42 @@ async function removeFriend(friend) {
   myCard = { ...myCard, friends: myCard.friends.filter((id) => id !== friend.id) };
   await saveMyCard(user.uid, myCard);
   await refresh();
+}
+
+// ---------- Activity and cheers ----------
+
+const cheerKey = (friendId, momentId) => `${friendId}_${momentId}`;
+
+/** Loads cheers, clearing ones for moments that have dropped off the feed. */
+async function loadCheers() {
+  const { received, given } = await myCheers(user.uid);
+  const myMomentIds = new Set((myCard.moments ?? []).map((moment) => moment.id));
+  const friendMoments = new Map(friendCards.map((friend) => [friend.id, new Set((friend.moments ?? []).map((moment) => moment.id))]));
+  const stale = [
+    ...received.filter((cheer) => !myMomentIds.has(cheer.momentId)),
+    ...given.filter((cheer) => !friendMoments.get(cheer.to)?.has(cheer.momentId)),
+  ];
+  await Promise.all(stale.map((cheer) => deleteCheer(cheer.id).catch(() => {})));
+  cheersReceived = received.filter((cheer) => myMomentIds.has(cheer.momentId));
+  cheersGiven = new Set(given.filter((cheer) => !stale.includes(cheer)).map((cheer) => cheerKey(cheer.to, cheer.momentId)));
+}
+
+// Shows the change right away, and puts it back if saving fails.
+async function toggleCheer(moment) {
+  const key = cheerKey(moment.playerId, moment.id);
+  const wasCheered = cheersGiven.has(key);
+  if (wasCheered) cheersGiven.delete(key);
+  else cheersGiven.add(key);
+  render();
+  try {
+    if (wasCheered) await removeCheer(user.uid, moment.playerId, moment.id);
+    else await sendCheer(user.uid, moment.playerId, myCard.nickname, moment.id);
+  } catch (error) {
+    if (wasCheered) cheersGiven.add(key);
+    else cheersGiven.delete(key);
+    render();
+    throw error;
+  }
 }
 
 // ---------- Challenges ----------
@@ -378,6 +424,54 @@ function renderRequests() {
   return card("Requests", list);
 }
 
+function dayLabel(iso) {
+  const date = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return "today";
+  if (date.toDateString() === yesterday.toDateString()) return "yesterday";
+  return date.toLocaleDateString(undefined, { weekday: "long" });
+}
+
+function joinNames(names) {
+  if (names.length <= 2) return names.join(" and ");
+  return `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`;
+}
+
+function renderMoment(moment) {
+  const item = createElement("li", `moment${moment.isYou ? " you" : ""}`);
+  const text = createElement("div", "moment-text");
+  text.append(
+    createElement("strong", "", momentText(moment, moment.isYou ? "You" : moment.nickname)),
+    createElement("span", "moment-day", dayLabel(moment.at)),
+  );
+  item.append(createElement("span", "moment-icon", momentIcon(moment)), text);
+  if (moment.isYou) {
+    const names = cheersReceived.filter((cheer) => cheer.momentId === moment.id).map((cheer) => cheer.fromName);
+    if (names.length > 0) {
+      text.append(createElement("span", "moment-cheers", `👏 ${names.length} · ${joinNames(names)} cheered ${yourMoment(moment)}`));
+    }
+  } else {
+    const cheered = cheersGiven.has(cheerKey(moment.playerId, moment.id));
+    const cheer = button(cheered ? "👏 Cheered" : "👏 Cheer", act(() => toggleCheer(moment)), "pipeline-chip moment-cheer");
+    cheer.setAttribute("aria-pressed", String(cheered));
+    cheer.setAttribute("aria-label", `${cheered ? "Remove your cheer for" : "Cheer"} ${momentText(moment, moment.nickname)}`);
+    item.append(cheer);
+  }
+  return item;
+}
+
+function renderActivity() {
+  if (friendCards.length === 0) return null;
+  const feed = activityFeed([{ id: user.uid, nickname: myCard.nickname, isYou: true, moments: myCard.moments }, ...friendCards]);
+  if (feed.length === 0) {
+    return card("📣 Activity", createElement("p", "stats-card-subtitle", "Nothing yet this week. Streaks (3, 7, 14… days) and level-ups show up here, for you and your friends."));
+  }
+  const list = createElement("ul", "moments");
+  list.append(...feed.map(renderMoment));
+  return card("📣 Activity", list);
+}
+
 function progressBar(label, count, goal, isYou) {
   const row = createElement("div", `challenge-player${isYou ? " you" : ""}`);
   const bar = createElement("div", "challenge-bar");
@@ -527,7 +621,7 @@ function render() {
     renderSetUp();
     return;
   }
-  content.replaceChildren(...[renderYou(), renderAddFriend(), renderRequests(), renderChallenges(), renderLeaderboard()].filter(Boolean));
+  content.replaceChildren(...[renderYou(), renderAddFriend(), renderRequests(), renderActivity(), renderChallenges(), renderLeaderboard()].filter(Boolean));
 }
 
 // ---------- Connecting to the app ----------
@@ -548,6 +642,8 @@ export function setFriendsUser(nextUser) {
   pendingSent = [];
   challenges = [];
   challengePickerFor = null;
+  cheersReceived = [];
+  cheersGiven = new Set();
   status = "idle";
   clearTimeout(publishTimer);
 }
@@ -567,7 +663,9 @@ export function publishScores() {
         cardLoaded = true;
       }
       if (!myCard) return;
-      const next = { ...myCard, ...app.currentScores() };
+      const scores = app.currentScores();
+      const moments = nextMoments({ saved: myCard.moments, previousLevel: myCard.level, level: scores.level, streakDays: app.streakDays() });
+      const next = { ...myCard, ...scores, moments };
       if (cardChanged(myCard, next)) {
         myCard = next;
         await saveMyCard(user.uid, myCard);
@@ -584,7 +682,8 @@ export function publishScores() {
 /**
  * Wires up the tab. `currentScores()` returns the player's scores (level, XP,
  * streaks, this week's count, title) in score-card form; `applications()` the
- * player's applications ({ at }); `recordChallenge(record)` saves a finished
+ * player's applications ({ at }); `streakDays()` the days that count toward
+ * streaks (a Set of "YYYY-MM-DD"); `recordChallenge(record)` saves a finished
  * challenge to the wallet (once per challenge); `challengeResults()` lists
  * saved ones; `showLogin()` opens the log-in screen.
  */

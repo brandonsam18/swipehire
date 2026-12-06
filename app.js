@@ -1494,6 +1494,7 @@ setUpFriends({
   currentScores: () =>
     playerScores({ progress, applications: Object.values(appliedPostings), title: titleName(activity.wallet.title) }),
   applications: () => Object.values(appliedPostings),
+  streakDays: () => progress.streakDays,
   recordChallenge,
   challengeResults: () => activity.wallet.challenges,
   showLogin: () => showWelcomeScreen({ closable: true }),

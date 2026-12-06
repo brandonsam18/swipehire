@@ -226,3 +226,24 @@ test("challenges: pending ones can be declined or cancelled; old finished ones c
   assert.equal((await remove("ben", "challenges/ava_ben")).ok, false, "Ben hasn't seen the result");
   assert.ok((await remove("ava", "challenges/ava_ben")).ok, "Ava saw it weeks ago, so she can clear it");
 });
+
+test("cheers: only friends cheer, as themselves, and only the two players see it", async () => {
+  await makeFriends();
+  await write("stranger", "profiles/stranger", profile({ nickname: "Stranger" }));
+  const cheer = (from, to, overrides = {}) => ({ from, to, fromName: "Ava", momentId: "streak-7-2026-12-05", ...overrides });
+  assert.ok((await write("ava", "cheers/ava_ben_streak-7-2026-12-05", cheer("ava", "ben"))).ok);
+  assert.equal((await write("stranger", "cheers/stranger_ben_streak-7-2026-12-05", cheer("stranger", "ben"))).ok, false, "strangers can't cheer");
+  assert.equal((await write("ava", "cheers/ben_ava_streak-7-2026-12-05", cheer("ben", "ava"))).ok, false, "can't cheer as someone else");
+  assert.equal((await write("ava", "cheers/ava_ben_other", cheer("ava", "ben"))).ok, false, "id must match");
+  assert.equal((await write("ava", "cheers/ava_ben_streak-7-2026-12-05", cheer("ava", "ben", { fromName: "Changed" }))).ok, false, "can't change a cheer");
+  assert.ok((await read("ben", "cheers/ava_ben_streak-7-2026-12-05")).ok);
+  assert.equal((await read("stranger", "cheers/ava_ben_streak-7-2026-12-05")).ok, false);
+  assert.equal((await remove("stranger", "cheers/ava_ben_streak-7-2026-12-05")).ok, false);
+  assert.ok((await remove("ben", "cheers/ava_ben_streak-7-2026-12-05")).ok);
+});
+
+test("profiles can share up to 10 moments", async () => {
+  const moment = { id: "level-5-2026-12-05", type: "level", value: 5, day: "2026-12-05", at: "2026-12-05T15:00:00.000Z" };
+  assert.ok((await write("brandon", "profiles/brandon", profile({ moments: [moment] }))).ok);
+  assert.equal((await write("brandon", "profiles/brandon", profile({ moments: Array(11).fill(moment) }))).ok, false);
+});
