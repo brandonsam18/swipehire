@@ -13,6 +13,7 @@ import { MAX_ALERTS, afterLooking, alertName, findAlert, isEmptySearch, matchesS
 import { copyText, openAnswers, refreshAnswers, setUpAnswers } from "./answers-view.js";
 import { fillIn, followUpAnswer } from "./answers.js";
 import { eventType, formatEventTime, hasDetails, upcomingEvents } from "./application-details.js";
+import { askAfterApplying, clearApplyChecks, renderApplyCheck, setUpApplyCheck } from "./apply-check-view.js";
 import { APPLY_SOON_REASON, ageText, isApplySoon, postingAgeInDays, savedListOrder } from "./apply-soon.js";
 import { burstConfetti, showToast } from "./celebrate.js";
 import { playCelebration } from "./celebrations.js";
@@ -355,6 +356,7 @@ function createApplyLink(posting, className) {
   applyLink.addEventListener("click", () => {
     if (posting.id in appliedPostings) return;
     markApplied(posting);
+    askAfterApplying(posting.id, appliedPostings[posting.id].at);
     afterActivityChange();
   });
   return applyLink;
@@ -415,6 +417,15 @@ function toggleApplied(posting) {
   } else {
     markApplied(posting);
   }
+  afterActivityChange();
+}
+
+// Takes back an application the player opened but didn't finish, keeping it in Saved.
+function moveBackToSaved(id) {
+  const { company } = appliedPostings[id];
+  delete appliedPostings[id];
+  savedPostings[id] ??= new Date().toISOString();
+  showToast(`★ Moved ${company} to Saved, so you can finish it later`, "info");
   afterActivityChange();
 }
 
@@ -1266,6 +1277,7 @@ function render() {
   updateFilterCount();
   renderSortControls();
   renderAlerts();
+  renderApplyCheck();
   discoverView.hidden = viewMode !== "discover";
   browseView.hidden = viewMode !== "browse";
   document.getElementById("stats-view").hidden = viewMode !== "stats";
@@ -1578,6 +1590,8 @@ async function handleUserChanged(user) {
 
   undoStack.length = 0;
   alertDeck = null;
+  // At startup the same player is coming back, so their questions stay.
+  if (userKnown) clearApplyChecks();
   refreshOwnPostings();
   progress = null;
   setFriendsUser(currentUser);
@@ -1735,6 +1749,12 @@ setUpDetails({
     updateGame({ celebrate: true });
     render();
   },
+});
+setUpApplyCheck({
+  applied: () => appliedPostings,
+  notFinished: moveBackToSaved,
+  // The only panel with an Apply button would cover the question.
+  beforeAsking: () => jobDialog.close(),
 });
 setUpAlerts({
   alerts: () => activity.alerts.map((alert) => ({ alert, count: newPostingsFor(alert).length })),

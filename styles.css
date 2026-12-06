@@ -4358,3 +4358,39 @@ body.splash-open {
   flex: 1 1 180px;
   font-size: 0.9rem;
 }
+
+/* "Did you finish applying?", in the top bar */
+
+.apply-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--accent-soft);
+}
+
+.apply-check-question {
+  margin: 0;
+  font-weight: 600;
+}
+
+.apply-check-text {
+  min-width: 0;
+}
+
+.apply-check-role {
+  overflow: hidden;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apply-check-buttons {
+  display: flex;
+  gap: 8px;
+}
