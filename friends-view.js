@@ -17,10 +17,13 @@ import {
   LEADERBOARD_SORTS,
   MAX_FRIENDS,
   MAX_NICKNAME_LENGTH,
+  SHAREABLE_TROPHIES,
   cardChanged,
   cleanNickname,
   normalizeFriendCode,
+  raceRecord,
   rankLeaderboard,
+  sharedTrophies,
   suggestedNickname,
 } from "./friends.js";
 import {
@@ -51,6 +54,8 @@ import { weekEnd, weekKey } from "./weekly.js";
 const PUBLISH_DELAY_MS = 3000;
 
 const content = document.getElementById("friends-content");
+const profileDialog = document.getElementById("friend-profile-dialog");
+const profileContent = document.getElementById("friend-profile-content");
 
 let app = null;
 let user = null;
@@ -207,11 +212,13 @@ async function decline(request) {
   await refresh();
 }
 
+/** Removes a friend after asking; returns whether they were removed. */
 async function removeFriend(friend) {
-  if (!window.confirm(`Remove ${friend.nickname} from your friends? You'll stop seeing each other on the leaderboard.`)) return;
+  if (!window.confirm(`Remove ${friend.nickname} from your friends? You'll stop seeing each other on the leaderboard.`)) return false;
   myCard = { ...myCard, friends: myCard.friends.filter((id) => id !== friend.id) };
   await saveMyCard(user.uid, myCard);
   await refresh();
+  return true;
 }
 
 // ---------- Activity and cheers ----------
@@ -302,8 +309,16 @@ function challengeWith(friendId) {
 async function startChallenge(friend, goal) {
   challengePickerFor = null;
   const sent = await sendChallenge(user.uid, friend.id, myCard.nickname, goal);
-  showToast(sent ? `⚔️ Challenge sent! ${friend.nickname} needs to accept it.` : `You and ${friend.nickname} already have a challenge going.`, "info");
   await refresh();
+  if (sent) {
+    showToast(`⚔️ Challenge sent! ${friend.nickname} needs to accept it.`, "info");
+  } else if (challengeWith(friend.id)) {
+    showToast(`You and ${friend.nickname} already have a challenge going.`, "info");
+  } else {
+    // The rules only allow a challenge once the friend's own list includes this
+    // player, which their app updates the next time they open Friends.
+    showToast(`${friend.nickname}'s app hasn't finished adding you as a friend yet. Once they open 👥 Friends, try again.`, "info");
+  }
 }
 
 async function acceptChallengeFrom(challenge) {
@@ -570,7 +585,9 @@ function renderLeaderboard() {
   for (const row of rows) {
     const item = createElement("li", `leaderboard-row${row.isYou ? " you" : ""}`);
     const name = createElement("div", "leaderboard-name");
-    name.append(createElement("strong", "", row.isYou ? `${row.nickname} (you)` : row.nickname));
+    const nameButton = button(row.isYou ? `${row.nickname} (you)` : row.nickname, () => openProfile(row), "leaderboard-name-button");
+    nameButton.setAttribute("aria-label", row.isYou ? "See what friends see about you" : `See ${row.nickname}'s profile`);
+    name.append(nameButton);
     if (row.title) name.append(createElement("span", "leaderboard-title", `“${row.title}”`));
     item.append(createElement("span", "leaderboard-rank", row.medal || `#${row.rank}`), name, createElement("span", "leaderboard-score", `${row.score.toLocaleString()} ${row.unit}`));
     if (!row.isYou) {
@@ -599,6 +616,106 @@ function renderLeaderboard() {
   const reload = button("↻ Refresh", act(refresh));
   children.push(reload);
   return card("🏆 Leaderboard", ...children);
+}
+
+// ---------- Profiles ----------
+
+let profileRow = null; // the leaderboard row whose profile is open
+
+function profileStat(value, label) {
+  const stat = createElement("div", "profile-stat");
+  stat.append(createElement("strong", "profile-stat-value", value), createElement("span", "profile-stat-label", label));
+  return stat;
+}
+
+function profileSection(title, ...children) {
+  const section = createElement("section", "profile-section");
+  section.append(createElement("h3", "profile-section-title", title), ...children);
+  return section;
+}
+
+function renderProfile() {
+  const row = profileRow.isYou
+    ? { ...app.currentScores(), id: user.uid, isYou: true, nickname: myCard.nickname, moments: myCard.moments }
+    : friendCards.find((friend) => friend.id === profileRow.id);
+  if (!row) {
+    profileDialog.close();
+    return;
+  }
+  document.getElementById("friend-profile-heading").textContent = row.isYou ? `👤 ${row.nickname} (you)` : `👤 ${row.nickname}`;
+  document.getElementById("friend-profile-subtitle").textContent = row.isYou
+    ? "This is what your friends see about you."
+    : row.title ? `“${row.title}”` : "";
+  const thisWeek = row.weekKey === weekKey(new Date()) ? row.weekApplications : 0;
+  const stats = createElement("div", "profile-stats");
+  stats.append(
+    profileStat(`Lv ${row.level}`, `${row.xp.toLocaleString()} XP`),
+    profileStat(`🔥 ${row.currentStreak}`, `day streak · best ${row.bestStreak}`),
+    profileStat(String(thisWeek), "applied this week"),
+    profileStat(`${row.weekKey === weekKey(new Date()) ? row.weeklyDone : 0}/3`, "weekly challenges"),
+  );
+  const sections = [stats];
+
+  // Trophies (only the shareable ones are ever on a score card).
+  if (row.trophies) {
+    const trophies = sharedTrophies(row.trophies);
+    const list = createElement("ul", "profile-trophies");
+    for (const trophy of trophies) {
+      const chip = createElement("li", "profile-trophy", `${trophy.icon} ${trophy.name}`);
+      chip.title = trophy.description;
+      list.append(chip);
+    }
+    const empty = createElement("p", "stats-card-subtitle", "None yet.");
+    sections.push(profileSection(`🏆 Trophies · ${trophies.length} of ${SHAREABLE_TROPHIES.length}`, trophies.length > 0 ? list : empty));
+  } else {
+    sections.push(profileSection("🏆 Trophies", createElement("p", "stats-card-subtitle", `${row.nickname}'s trophies show up once they open the latest SwipeHire.`)));
+  }
+
+  // This week's moments.
+  const moments = activityFeed([row]);
+  const momentList = createElement("ul", "profile-moments");
+  for (const moment of moments) {
+    momentList.append(createElement("li", "", `${momentIcon(moment)} ${momentText(moment, row.isYou ? "You" : row.nickname)} · ${dayLabel(moment.at)}`));
+  }
+  sections.push(profileSection("📣 This week", moments.length > 0 ? momentList : createElement("p", "stats-card-subtitle", "No streaks or level-ups this week yet.")));
+
+  // Race record, from this player's own finished challenges.
+  const record = raceRecord(app.challengeResults(), row.isYou ? null : row.id);
+  const races = record.won + record.lost + record.tie;
+  let recordText;
+  if (races === 0) recordText = row.isYou ? "No finished races yet." : `No finished races with ${row.nickname} yet.`;
+  else if (row.isYou) recordText = `${record.won} won · ${record.lost} lost · ${record.tie} tied`;
+  else recordText = `You ${record.won} · ${row.nickname} ${record.lost}${record.tie ? ` · ${record.tie} tied` : ""}`;
+  sections.push(profileSection("⚔️ Races", createElement("p", "profile-record", recordText)));
+
+  if (!row.isYou) {
+    const actions = createElement("div", "profile-actions");
+    const existing = challengeWith(row.id);
+    if (existing) {
+      actions.append(createElement("p", "stats-card-subtitle", `You have a race with ${row.nickname} going. Check Challenges in the Friends tab.`));
+    } else {
+      const race = createElement("div", "profile-race");
+      race.append(createElement("span", "", `⚔️ Race ${row.nickname}: first to`));
+      for (const goal of CHALLENGE_GOALS) {
+        race.append(button(String(goal), act(async () => {
+          await startChallenge(row, goal);
+          renderProfile();
+        }), "pipeline-chip"));
+      }
+      actions.append(race);
+    }
+    actions.append(button("Remove friend", act(async () => {
+      if (await removeFriend(row)) profileDialog.close();
+    }), "button button-secondary profile-remove"));
+    sections.push(actions);
+  }
+  profileContent.replaceChildren(...sections);
+}
+
+function openProfile(row) {
+  profileRow = row;
+  renderProfile();
+  profileDialog.showModal();
 }
 
 function render() {
@@ -689,5 +806,9 @@ export function publishScores() {
  */
 export function setUpFriends(appHooks) {
   app = appHooks;
+  document.getElementById("friend-profile-close").addEventListener("click", () => profileDialog.close());
+  profileDialog.addEventListener("click", (event) => {
+    if (event.target === profileDialog) profileDialog.close();
+  });
 }
 

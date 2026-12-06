@@ -244,7 +244,7 @@ test("cheers: only friends cheer, as themselves, and only the two players see it
 
 test("profiles can share up to 10 moments", async () => {
   const moment = { id: "level-5-2026-12-05", type: "level", value: 5, day: "2026-12-05", at: "2026-12-05T15:00:00.000Z" };
-  assert.ok((await write("brandon", "profiles/brandon", profile({ moments: [moment] }))).ok);
+  assert.ok((await write("brandon", "profiles/brandon", profile({ moments: [moment], trophies: ["first-steps", "hat-trick"] }))).ok);
   assert.equal((await write("brandon", "profiles/brandon", profile({ moments: Array(11).fill(moment) }))).ok, false);
 });
 

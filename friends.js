@@ -1,6 +1,7 @@
 // Friends and leaderboards: friend codes, nicknames, the public score card each
 // player shares with friends, and ranking. Firebase calls live in friends-api.js.
 // A score card never includes applications, companies, notes, answers, or the resume.
+import { ACHIEVEMENTS } from "./game.js";
 import { weekKey } from "./weekly.js";
 
 // No 0/O or 1/I, so codes are easy to read aloud and type.
@@ -15,6 +16,11 @@ export const LEADERBOARD_SORTS = [
   { id: "level", name: "Level", unit: "XP", value: (row) => row.xp },
 ];
 const MEDALS = ["🥇", "🥈", "🥉"];
+
+// Trophies that would tell friends how far applications got, or where the player
+// applied. Brandon chose to keep these private; they never go on the score card.
+export const PRIVATE_TROPHY_IDS = ["first-assessment", "first-interview", "offer-unlocked", "chicago-local"];
+export const SHAREABLE_TROPHIES = ACHIEVEMENTS.filter((trophy) => !PRIVATE_TROPHY_IDS.includes(trophy.id));
 
 /** A new friend code like "SWIPE-7KQ4". */
 export function generateFriendCode(random = Math.random) {
@@ -53,6 +59,9 @@ export function playerScores({ progress, applications, title, now = new Date() }
     weekApplications: applications.filter((application) => weekKey(new Date(application.at)) === currentWeek).length,
     weeklyDone: progress.weekly.challenges.filter((challenge) => challenge.done).length,
     title: title ?? null,
+    trophies: progress.achievements
+      .filter((trophy) => trophy.unlocked && !PRIVATE_TROPHY_IDS.includes(trophy.id))
+      .map((trophy) => trophy.id),
   };
 }
 
@@ -89,4 +98,19 @@ export function rankLeaderboard(rows, sortId, now = new Date()) {
     if (index === 0 || row.score !== scored[index - 1].score) rank = index + 1;
     return { ...row, rank, medal: row.score > 0 ? (MEDALS[rank - 1] ?? "") : "", unit: sort.unit };
   });
+}
+
+/** A friend's shared trophies, in trophy-case order (unknown ids are skipped). */
+export function sharedTrophies(trophyIds = []) {
+  return SHAREABLE_TROPHIES.filter((trophy) => trophyIds.includes(trophy.id));
+}
+
+/**
+ * Wins, losses, and ties in finished races against one friend (or everyone, if
+ * no friend is given). A race's id is "<sender>_<receiver>_<week>".
+ */
+export function raceRecord(records = [], friendId = null) {
+  const against = friendId ? records.filter((record) => record.id.split("_").slice(0, 2).includes(friendId)) : records;
+  const count = (outcome) => against.filter((record) => record.outcome === outcome).length;
+  return { won: count("won"), lost: count("lost"), tie: count("tie") };
 }

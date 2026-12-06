@@ -4073,3 +4073,110 @@ body.splash-open {
   font-size: 0.85rem;
   color: var(--muted);
 }
+
+/* Friend profiles */
+
+.leaderboard-name-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.leaderboard-name-button:hover {
+  text-decoration-color: currentColor;
+}
+
+.friend-profile-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.profile-stat {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.profile-stat-value {
+  font-size: 1.3rem;
+}
+
+.profile-stat-label {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.profile-section {
+  margin-bottom: 16px;
+}
+
+.profile-section-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.profile-trophies {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.profile-trophy {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  font-size: 0.88rem;
+}
+
+.profile-moments {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.profile-record {
+  margin: 0;
+  font-weight: 700;
+}
+
+.profile-actions {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.profile-race {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile-remove {
+  justify-self: start;
+}

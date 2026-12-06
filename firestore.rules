@@ -35,7 +35,7 @@ service cloud.firestore {
 
     function validProfile(data) {
       return data.keys().hasOnly(["nickname", "friendCode", "friends", "level", "xp", "currentStreak", "bestStreak",
-                                  "weekKey", "weekApplications", "weeklyDone", "title", "moments", "updatedAt"])
+                                  "weekKey", "weekApplications", "weeklyDone", "title", "moments", "trophies", "updatedAt"])
         && data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 24
         && data.friendCode is string && data.friendCode.size() <= 12
         && data.friends is list && data.friends.size() <= 100
@@ -43,7 +43,8 @@ service cloud.firestore {
         && data.currentStreak is int && data.bestStreak is int
         && data.weekKey is string && data.weekApplications is int && data.weeklyDone is int
         && (data.title == null || (data.title is string && data.title.size() <= 40))
-        && data.get("moments", []) is list && data.get("moments", []).size() <= 10;
+        && data.get("moments", []) is list && data.get("moments", []).size() <= 10
+        && data.get("trophies", []) is list && data.get("trophies", []).size() <= 40;
     }
 
     // Friend codes point to a player. Anyone signed in can look up one code

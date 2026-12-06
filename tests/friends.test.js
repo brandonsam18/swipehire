@@ -1,6 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardChanged, cleanNickname, generateFriendCode, normalizeFriendCode, rankLeaderboard, scoreCard, suggestedNickname } from "../friends.js";
+import {
+  PRIVATE_TROPHY_IDS,
+  cardChanged,
+  cleanNickname,
+  generateFriendCode,
+  normalizeFriendCode,
+  playerScores,
+  raceRecord,
+  rankLeaderboard,
+  scoreCard,
+  sharedTrophies,
+  suggestedNickname,
+} from "../friends.js";
+import { computeProgress } from "../game.js";
 
 // Saturday, December 5, 2026; its week started Monday, November 30.
 const NOW = new Date(2026, 11, 5, 12, 0);
@@ -32,14 +45,21 @@ test("nicknames are trimmed, and must be 1 to 24 characters", () => {
 });
 
 test("a score card shares only scores: no applications, companies, or notes", () => {
-  const progress = { level: 3, xp: 1800, currentStreak: 4, bestStreak: 9, weekly: { challenges: [{ done: true }, { done: false }, { done: true }] } };
+  const progress = {
+    level: 3,
+    xp: 1800,
+    currentStreak: 4,
+    bestStreak: 9,
+    weekly: { challenges: [{ done: true }, { done: false }, { done: true }] },
+    achievements: [{ id: "first-steps", unlocked: true }],
+  };
   const applications = [
     { at: new Date(2026, 11, 1).toISOString(), company: "Google", notes: "secret" },
     { at: new Date(2026, 11, 4).toISOString(), company: "Stripe" },
     { at: new Date(2026, 10, 20).toISOString(), company: "Old" },
   ];
   const card = scoreCard({ progress, applications, nickname: "Brandon", friendCode: "SWIPE-AB12", friends: ["f1"], title: "Swipe Master", now: NOW });
-  assert.deepEqual(Object.keys(card).sort(), ["bestStreak", "currentStreak", "friendCode", "friends", "level", "nickname", "title", "weekApplications", "weekKey", "weeklyDone", "xp"]);
+  assert.deepEqual(Object.keys(card).sort(), ["bestStreak", "currentStreak", "friendCode", "friends", "level", "nickname", "title", "trophies", "weekApplications", "weekKey", "weeklyDone", "xp"]);
   assert.equal(card.weekApplications, 2);
   assert.equal(card.weeklyDone, 2);
   assert.equal(card.weekKey, "2026-11-30");
@@ -72,4 +92,29 @@ test("the leaderboard ranks by this week, streak, or level, with shared ranks an
   const streak = rankLeaderboard(rows, "streak", NOW);
   assert.deepEqual(streak.slice(0, 2).map((row) => `${row.rank} ${row.nickname}`), ["1 Brandon", "1 Alex"], "ties list you first");
   assert.equal(rankLeaderboard(rows, "level", NOW)[0].nickname, "Alex");
+});
+
+test("score cards share trophies, but never the private ones", () => {
+  const at = (hour) => new Date(2026, 11, 5, hour).toISOString();
+  const applications = [1, 2, 3].map((index) => ({ at: at(9 + index), reached: { interview: at(15) }, metroIds: ["chicagoland"] }));
+  const progress = computeProgress(applications, [], { now: NOW });
+  const unlocked = progress.achievements.filter((trophy) => trophy.unlocked).map((trophy) => trophy.id);
+  assert.ok(unlocked.includes("first-interview") && unlocked.includes("chicago-local"), "earned privately");
+  const { trophies } = playerScores({ progress, applications, now: NOW });
+  assert.ok(trophies.includes("first-steps") && trophies.includes("hat-trick"));
+  for (const privateId of PRIVATE_TROPHY_IDS) assert.ok(!trophies.includes(privateId), `${privateId} stays private`);
+  assert.deepEqual(sharedTrophies(["hat-trick", "first-steps", "made-up"]).map((trophy) => trophy.id), ["first-steps", "hat-trick"]);
+});
+
+test("race records count wins, losses, and ties against one friend or everyone", () => {
+  const records = [
+    { id: "me_ben_2026-11-23", outcome: "won" },
+    { id: "ben_me_2026-11-30", outcome: "lost" },
+    { id: "me_ben_2026-12-07", outcome: "won" },
+    { id: "ava_me_2026-11-30", outcome: "tie" },
+  ];
+  assert.deepEqual(raceRecord(records, "ben"), { won: 2, lost: 1, tie: 0 });
+  assert.deepEqual(raceRecord(records, "ava"), { won: 0, lost: 0, tie: 1 });
+  assert.deepEqual(raceRecord(records), { won: 2, lost: 1, tie: 1 });
+  assert.deepEqual(raceRecord([], "ben"), { won: 0, lost: 0, tie: 0 });
 });
