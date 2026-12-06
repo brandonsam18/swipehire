@@ -4,6 +4,7 @@ import {
   PRIVATE_TROPHY_IDS,
   cardChanged,
   cleanNickname,
+  friendsSections,
   generateFriendCode,
   normalizeFriendCode,
   playerScores,
@@ -117,4 +118,12 @@ test("race records count wins, losses, and ties against one friend or everyone",
   assert.deepEqual(raceRecord(records, "ava"), { won: 0, lost: 0, tie: 1 });
   assert.deepEqual(raceRecord(records), { won: 2, lost: 1, tie: 1 });
   assert.deepEqual(raceRecord([], "ben"), { won: 0, lost: 0, tie: 0 });
+});
+
+test("the Friends tab leads with the leaderboard, unless something needs an answer or there are no friends yet", () => {
+  assert.deepEqual(friendsSections({ friends: 2, toAnswer: 0, races: 0 }), ["leaderboard", "challenges", "activity", "addFriends"]);
+  assert.deepEqual(friendsSections({ friends: 2, toAnswer: 1, races: 0 }).slice(0, 2), ["needsAnswer", "leaderboard"]);
+  assert.equal(friendsSections({ friends: 0, toAnswer: 0, races: 0 })[0], "addFriends");
+  assert.deepEqual(friendsSections({ friends: 0, toAnswer: 1, races: 0 }).slice(0, 2), ["needsAnswer", "addFriends"]);
+  assert.deepEqual(friendsSections({ friends: 0, toAnswer: 0, races: 1 }), ["addFriends", "leaderboard", "challenges"]);
 });

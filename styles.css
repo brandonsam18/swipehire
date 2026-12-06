@@ -2075,6 +2075,40 @@ kbd {
   margin-bottom: 8px;
 }
 
+#friends-content {
+  display: grid;
+  gap: 14px;
+}
+
+.friends-card > h2 {
+  margin-bottom: 10px;
+}
+
+.add-friends > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.add-friends-heading {
+  margin: 14px 0 6px;
+  font-size: 0.95rem;
+}
+
+.add-friends .friends-requests,
+.add-friends .friends-edit {
+  margin-top: 14px;
+}
+
+.leaderboard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.activity-toggle {
+  margin-top: 10px;
+}
+
 .friends-requests {
   list-style: none;
   margin: 0;
@@ -2109,7 +2143,7 @@ kbd {
 
 .leaderboard-row {
   display: grid;
-  grid-template-columns: 44px 1fr auto auto auto;
+  grid-template-columns: 44px 1fr auto auto;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
@@ -2152,7 +2186,6 @@ kbd {
   white-space: nowrap;
 }
 
-.leaderboard-remove,
 .leaderboard-challenge {
   width: 32px;
   height: 32px;

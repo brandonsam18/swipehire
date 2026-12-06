@@ -114,3 +114,13 @@ export function raceRecord(records = [], friendId = null) {
   const count = (outcome) => against.filter((record) => record.outcome === outcome).length;
   return { won: count("won"), lost: count("lost"), tie: count("tie") };
 }
+
+/**
+ * The Friends tab's sections, top to bottom. Anything waiting for an answer
+ * comes first, then the leaderboard. Before the first friend, adding one leads
+ * (a race can outlast a friendship, so one that's still on keeps showing).
+ */
+export function friendsSections({ friends, toAnswer, races }) {
+  const main = friends === 0 ? ["addFriends", "leaderboard", ...(races > 0 ? ["challenges"] : [])] : ["leaderboard", "challenges", "activity", "addFriends"];
+  return toAnswer > 0 ? ["needsAnswer", ...main] : main;
+}

@@ -1,5 +1,5 @@
-// The Friends tab: nickname and friend code, adding friends, requests, friend
-// activity with cheers, friend challenges, and the leaderboard. Also keeps the
+// The Friends tab: requests and race invites to answer, the leaderboard, friend
+// challenges, activity with cheers, and adding friends. Also keeps the
 // player's score card (what friends see) and their side of each challenge up to date.
 import { copyText } from "./answers-view.js";
 import { showToast } from "./celebrate.js";
@@ -20,6 +20,7 @@ import {
   SHAREABLE_TROPHIES,
   cardChanged,
   cleanNickname,
+  friendsSections,
   normalizeFriendCode,
   raceRecord,
   rankLeaderboard,
@@ -50,6 +51,8 @@ import {
 import { activityFeed, momentIcon, momentText, nextMoments, yourMoment } from "./moments.js";
 import { weekEnd, weekKey } from "./weekly.js";
 
+const ACTIVITY_PREVIEW = 3;
+
 // Waits for a pause in play before sharing new scores, so a burst of swipes is one save.
 const PUBLISH_DELAY_MS = 3000;
 
@@ -71,6 +74,10 @@ let challengePickerFor = null;
 // Cheers this player received, and the ones they gave (by friend and moment).
 let cheersReceived = [];
 let cheersGiven = new Set();
+// Whether Add friends is open (null until tapped: open only while there are no
+// friends yet), and whether Activity shows everything or just the newest few.
+let addFriendsOpen = null;
+let showAllActivity = false;
 let sortId = "week";
 let status = "idle"; // "idle", "loading", "ready", or "error"
 let errorMessage = "";
@@ -376,7 +383,7 @@ function nicknameForm({ label, initial, submitText, onSubmit }) {
 }
 
 function renderSetUp() {
-  const note = createElement("p", "stats-card-subtitle", "Pick a nickname. Friends see only your nickname, level, XP, streaks, this week's application count, weekly challenges, and title. Never your applications, notes, or answers.");
+  const note = createElement("p", "stats-card-subtitle", "Pick a nickname. Friends see only your nickname, level, XP, streaks, this week's application count, weekly challenges, title, trophies (except assessment, interview, offer, and Chicago ones), and recent streak milestones and level-ups. Never your applications, notes, or answers.");
   content.replaceChildren(
     card(
       "👥 Play with friends",
@@ -386,7 +393,7 @@ function renderSetUp() {
   );
 }
 
-function renderYou() {
+function friendCodeRow() {
   const code = createElement("p", "friend-code", myCard.friendCode);
   const copy = button("📋 Copy", async () => {
     const copied = await copyText(myCard.friendCode);
@@ -394,15 +401,10 @@ function renderYou() {
   });
   const codeRow = createElement("div", "friend-code-row");
   codeRow.append(code, copy);
-  const edit = createElement("details", "friends-edit");
-  edit.append(
-    createElement("summary", "", `Nickname: ${myCard.nickname} · change`),
-    nicknameForm({ label: "New nickname", initial: myCard.nickname, submitText: "Save", onSubmit: changeNickname }),
-  );
-  return card("Your friend code", createElement("p", "stats-card-subtitle", "Share it so friends can add you."), codeRow, edit);
+  return codeRow;
 }
 
-function renderAddFriend() {
+function friendCodeForm() {
   const form = createElement("form", "friends-form");
   const input = createElement("input", "answer-input");
   input.placeholder = "SWIPE-7KQ4";
@@ -416,27 +418,83 @@ function renderAddFriend() {
     event.preventDefault();
     await addFriend(input.value, message);
   }));
-  return card("Add a friend", form);
+  return form;
 }
 
-function renderRequests() {
-  if (incoming.length === 0 && pendingSent.length === 0) return null;
+function sentRequests() {
   const list = createElement("ul", "friends-requests");
-  for (const request of incoming) {
-    const item = createElement("li", "friend-request");
-    item.append(
-      createElement("span", "", `${request.fromName} wants to be friends`),
-      button("Accept", act(() => accept(request)), "button applied-button"),
-      button("Decline", act(() => decline(request))),
-    );
-    list.append(item);
-  }
   for (const request of pendingSent) {
     const item = createElement("li", "friend-request");
     item.append(createElement("span", "", "Request sent · waiting for them to accept"), button("Cancel", act(() => decline(request))));
     list.append(item);
   }
-  return card("Requests", list);
+  return list;
+}
+
+/** Your code, a friend's code, sent requests, and your nickname, folded away once you have friends. */
+function renderAddFriends() {
+  const panel = createElement("details", "stats-card friends-card add-friends");
+  panel.open = addFriendsOpen ?? myCard.friends.length === 0;
+  const summary = createElement("summary", "stats-card-title", "👥 Add friends");
+  // The click comes before the panel opens or closes. Redraws keep the choice.
+  summary.addEventListener("click", () => {
+    addFriendsOpen = !panel.open;
+  });
+  const nickname = createElement("details", "friends-edit");
+  nickname.append(
+    createElement("summary", "", `Nickname: ${myCard.nickname} · change`),
+    nicknameForm({ label: "New nickname", initial: myCard.nickname, submitText: "Save", onSubmit: changeNickname }),
+  );
+  panel.append(
+    summary,
+    createElement("h3", "add-friends-heading", "Your friend code"),
+    createElement("p", "stats-card-subtitle", "Share it so friends can add you."),
+    friendCodeRow(),
+    createElement("h3", "add-friends-heading", "Have a friend's code?"),
+    friendCodeForm(),
+  );
+  if (pendingSent.length > 0) panel.append(sentRequests());
+  panel.append(nickname);
+  return panel;
+}
+
+/** Opens Add friends and goes to it, from the button on the leaderboard. */
+function showAddFriends() {
+  addFriendsOpen = true;
+  render();
+  const panel = content.querySelector(".add-friends");
+  panel.querySelector("summary").focus({ preventScroll: true });
+  panel.scrollIntoView({ block: "center" });
+}
+
+/** Race invites waiting for this player's answer. */
+function raceInvites() {
+  return challenges.filter((challenge) => challenge.status === "pending" && challenge.to === user.uid);
+}
+
+/**
+ * Races to list under Challenges: not invites, which are at the top of the tab,
+ * or finished ones this player has seen (kept only to block a new race until
+ * the other player sees it too).
+ */
+function currentRaces() {
+  const invites = raceInvites();
+  return challenges.filter((challenge) => !challenge[`${sideOf(challenge, user.uid)}Seen`] && !invites.includes(challenge));
+}
+
+function renderNeedsAnswer() {
+  const list = createElement("ul", "friends-requests");
+  for (const request of incoming) {
+    const item = createElement("li", "friend-request");
+    item.append(
+      createElement("span", "", `🤝 ${request.fromName} wants to be friends`),
+      button("Accept", act(() => accept(request)), "button applied-button"),
+      button("Decline", act(() => decline(request))),
+    );
+    list.append(item);
+  }
+  list.append(...raceInvites().map(renderChallenge));
+  return card("👋 Needs your answer", list);
 }
 
 function dayLabel(iso) {
@@ -477,14 +535,19 @@ function renderMoment(moment) {
 }
 
 function renderActivity() {
-  if (friendCards.length === 0) return null;
   const feed = activityFeed([{ id: user.uid, nickname: myCard.nickname, isYou: true, moments: myCard.moments }, ...friendCards]);
   if (feed.length === 0) {
     return card("📣 Activity", createElement("p", "stats-card-subtitle", "Nothing yet this week. Streaks (3, 7, 14… days) and level-ups show up here, for you and your friends."));
   }
   const list = createElement("ul", "moments");
-  list.append(...feed.map(renderMoment));
-  return card("📣 Activity", list);
+  list.append(...(showAllActivity ? feed : feed.slice(0, ACTIVITY_PREVIEW)).map(renderMoment));
+  if (feed.length <= ACTIVITY_PREVIEW) return card("📣 Activity", list);
+  const toggle = button(showAllActivity ? "Show less" : `Show all ${feed.length}`, () => {
+    showAllActivity = !showAllActivity;
+    render();
+  }, "button button-secondary activity-toggle");
+  toggle.setAttribute("aria-expanded", String(showAllActivity));
+  return card("📣 Activity", list, toggle);
 }
 
 function progressBar(label, count, goal, isYou) {
@@ -537,9 +600,7 @@ function renderChallenge(challenge) {
 }
 
 function renderChallenges() {
-  // Finished ones this player has seen are kept only to block a new race until the other player sees it too.
-  const shown = challenges.filter((challenge) => !challenge[`${sideOf(challenge, user.uid)}Seen`]);
-  if (friendCards.length === 0 && shown.length === 0) return null;
+  const shown = currentRaces();
   const children = [];
   if (shown.length > 0) {
     const list = createElement("ul", "challenges");
@@ -604,17 +665,17 @@ function renderLeaderboard() {
           ? `${row.nickname} hasn't seen your last race yet`
           : `You already have a challenge with ${row.nickname}`;
       fight.setAttribute("aria-label", fight.title);
-      const remove = button("✕", act(() => removeFriend(row)), "icon-button leaderboard-remove");
-      remove.setAttribute("aria-label", `Remove ${row.nickname} from friends`);
-      item.append(fight, remove);
+      item.append(fight);
     }
     list.append(item);
     if (!row.isYou && challengePickerFor === row.id && !challengeWith(row.id)) list.append(challengePicker(row));
   }
   const children = [tabs, list];
   if (friendCards.length === 0) children.push(createElement("p", "stats-card-subtitle", "Just you so far. Share your code to add friends!"));
-  const reload = button("↻ Refresh", act(refresh));
-  children.push(reload);
+  const actions = createElement("div", "leaderboard-actions");
+  actions.append(button("↻ Refresh", act(refresh)));
+  if (myCard.friends.length > 0) actions.append(button("👥 Add friends", showAddFriends));
+  children.push(actions);
   return card("🏆 Leaderboard", ...children);
 }
 
@@ -692,7 +753,7 @@ function renderProfile() {
     const actions = createElement("div", "profile-actions");
     const existing = challengeWith(row.id);
     if (existing) {
-      actions.append(createElement("p", "stats-card-subtitle", `You have a race with ${row.nickname} going. Check Challenges in the Friends tab.`));
+      actions.append(createElement("p", "stats-card-subtitle", `You and ${row.nickname} already have a race. Check the Friends tab.`));
     } else {
       const race = createElement("div", "profile-race");
       race.append(createElement("span", "", `⚔️ Race ${row.nickname}: first to`));
@@ -718,6 +779,14 @@ function openProfile(row) {
   profileDialog.showModal();
 }
 
+const SECTION_RENDERERS = {
+  needsAnswer: renderNeedsAnswer,
+  leaderboard: renderLeaderboard,
+  challenges: renderChallenges,
+  activity: renderActivity,
+  addFriends: renderAddFriends,
+};
+
 function render() {
   if (!content.isConnected) return;
   if (!user) {
@@ -738,7 +807,8 @@ function render() {
     renderSetUp();
     return;
   }
-  content.replaceChildren(...[renderYou(), renderAddFriend(), renderRequests(), renderActivity(), renderChallenges(), renderLeaderboard()].filter(Boolean));
+  const sections = friendsSections({ friends: myCard.friends.length, toAnswer: incoming.length + raceInvites().length, races: currentRaces().length });
+  content.replaceChildren(...sections.map((section) => SECTION_RENDERERS[section]()));
 }
 
 // ---------- Connecting to the app ----------
@@ -759,6 +829,8 @@ export function setFriendsUser(nextUser) {
   pendingSent = [];
   challenges = [];
   challengePickerFor = null;
+  addFriendsOpen = null;
+  showAllActivity = false;
   cheersReceived = [];
   cheersGiven = new Set();
   status = "idle";
