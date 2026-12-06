@@ -293,6 +293,9 @@
       </section>
 
       <section id="stats-view" class="stats-view" aria-label="Your stats" hidden>
+        <div class="stats-toolbar">
+          <button id="export-stats-button" class="button button-secondary" type="button">⬇️ Download spreadsheet</button>
+        </div>
         <div id="stats-content"></div>
       </section>
 
@@ -306,6 +309,9 @@
           <p id="summary" class="summary" aria-live="polite"></p>
         </div>
         <div id="pipeline" class="pipeline" role="group" aria-label="Show applications at one stage" hidden></div>
+        <div id="export-browse-row" class="stats-toolbar" hidden>
+          <button id="export-browse-button" class="button button-secondary" type="button">⬇️ Download spreadsheet</button>
+        </div>
         <div id="list-message" class="message" hidden></div>
         <ul id="posting-list" class="posting-list"></ul>
         <button id="show-more-button" class="button button-secondary show-more" type="button" hidden>Show more</button>

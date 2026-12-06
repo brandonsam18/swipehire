@@ -2013,6 +2013,14 @@ kbd {
   gap: 8px;
 }
 
+/* Download spreadsheet */
+
+.stats-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
 /* Stats tab */
 
 .stats-view {

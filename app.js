@@ -16,6 +16,8 @@ import { playCelebration } from "./celebrations.js";
 import { setTextWithCoins } from "./coin-icon.js";
 import { renderDeck, swipeTopCard } from "./deck.js";
 import { createCalendarMenu, openDetails, setUpDetails } from "./details-view.js";
+import { saveFile } from "./download.js";
+import { buildCsv, exportFileName, exportRows } from "./export.js";
 import { FIELDS, fieldById, fieldIdOf } from "./fields.js";
 import {
   ACHIEVEMENTS,
@@ -612,6 +614,26 @@ function buildDeckCardContent(posting) {
   return content;
 }
 
+// ---------- Download spreadsheet ----------
+
+function downloadSpreadsheet() {
+  const rows = exportRows(
+    { applied: appliedPostings, saved: savedPostings },
+    {
+      postingFor: (id) => postingsById.get(id) ?? null,
+      fieldName: (fieldId) => (fieldId ? fieldById(fieldId).name : ""),
+      matchFor,
+    },
+  );
+  if (rows.length === 0) {
+    showToast("Nothing to download yet. Apply to or save a few internships first.", "info");
+    return;
+  }
+  const fileName = exportFileName();
+  saveFile(buildCsv(rows), "text/csv;charset=utf-8", fileName);
+  showToast(`⬇️ Downloaded ${fileName} (${rows.length} row${rows.length === 1 ? "" : "s"})`, "info");
+}
+
 // ---------- Stats ----------
 
 function renderCurrentStats() {
@@ -904,6 +926,7 @@ function changeStage(posting, stageId) {
 function renderPipeline() {
   const pipeline = document.getElementById("pipeline");
   pipeline.hidden = statusFilter !== "applied";
+  document.getElementById("export-browse-row").hidden = statusFilter !== "applied";
   if (pipeline.hidden) return;
   // Counted here, not taken from the game progress, which updates after the list redraws.
   const applications = Object.values(appliedPostings);
@@ -1441,6 +1464,9 @@ yearSelect.addEventListener("change", () => {
   saveActivity();
   resetAndRender();
 });
+for (const id of ["export-stats-button", "export-browse-button"]) {
+  document.getElementById(id).addEventListener("click", downloadSpreadsheet);
+}
 setUpResume({
   changed: () => {
     clearMatches();

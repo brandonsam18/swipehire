@@ -3,6 +3,7 @@
 import { activity, saveActivity } from "./activity.js";
 import { EVENT_TYPES, MAX_NOTES_LENGTH, eventType, newEvent } from "./application-details.js";
 import { buildIcs, calendarEvent, googleCalendarUrl, icsFileName } from "./calendar.js";
+import { saveFile } from "./download.js";
 
 const detailsDialog = document.getElementById("details-dialog");
 const notesInput = document.getElementById("details-notes");
@@ -30,14 +31,7 @@ function detailsChanged() {
 
 // Saves an .ics file, which Calendar (Mac), Outlook, or the iPhone's Calendar opens to add the event.
 function downloadIcs(details) {
-  const file = new Blob([buildIcs(details)], { type: "text/calendar;charset=utf-8" });
-  const link = createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = icsFileName(details);
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  saveFile(buildIcs(details), "text/calendar;charset=utf-8", icsFileName(details));
 }
 
 /**
