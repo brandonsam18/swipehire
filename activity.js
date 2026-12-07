@@ -8,6 +8,7 @@ import { emptyPlan, mergePlans } from "./daily-plan.js";
 import { emptyResume } from "./resume.js";
 import { emptyWallet } from "./shop.js";
 import { createSync } from "./sync.js";
+import { mergeRecords, readRecord } from "./tips.js";
 
 const GUEST_STORAGE_KEYS = {
   applied: "appliedPostings",
@@ -114,8 +115,7 @@ function mergeActivity(account, guest) {
   merged.seen = {
     level: Math.max(account.seen?.level ?? 1, guest.seen?.level ?? 1),
     seenAchievementIds: [...new Set([...(account.seen?.seenAchievementIds ?? []), ...(guest.seen?.seenAchievementIds ?? [])])],
-    tourDone: Boolean(account.seen?.tourDone || guest.seen?.tourDone),
-    tourVersion: Math.max(account.seen?.tourVersion ?? 0, guest.seen?.tourVersion ?? 0),
+    ...mergeRecords(readRecord(account.seen), readRecord(guest.seen)),
   };
   // Both sides' purchases and opened chests are kept; the account's equipped items win.
   const accountWallet = { ...emptyWallet(), ...account.wallet };

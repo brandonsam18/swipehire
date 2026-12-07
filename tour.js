@@ -1,99 +1,156 @@
-// The first-time walkthrough: a spotlight that dims the page except one part
-// of the app, with a card explaining it. It starts on its own for new players
-// and can be replayed from the "?" button in the top bar.
+// The walkthrough: a spotlight that dims the page except one part of the app,
+// with a card explaining it. New players get a short tour of the basics, and
+// each other feature explains itself with a one-time tip when they reach it
+// (see tips.js). The "?" button in the top bar plays every step.
 
-// Bump when steps are added, so players who saw an older tour get the new steps once.
-export const TOUR_VERSION = 5;
-
-// `addedIn` marks the tour version a step first appeared in (1 when left out).
+// `core` steps make up the short tour. `tip` says where a step's one-time tip
+// goes, with `ready` for when it's useful (see readyTips) and `canWait` for ones
+// that suggest something to try next. Steps with neither are explained on the
+// page itself. `addedIn` is the tour version a step first appeared in (1 when
+// left out); players who took a long tour before get tips only for newer steps.
 export const TOUR_STEPS = [
   {
+    id: "swipe",
+    core: true,
     targets: ["#deck"],
     title: "Swipe through internships",
-    text: "Swipe right to save, up when you've applied, and left to pass. You can also use the buttons just below the cards or your arrow keys.",
+    text: "Swipe right to save one for later, or left to pass. You can also use the buttons below the cards or your arrow keys.",
   },
   {
-    targets: [".toolbar"],
-    title: "Find your kind of internship",
-    text: "Search, or open Filters to pick your field, location, degree, and term for a deck that fits you.",
+    id: "apply",
+    core: true,
+    targets: [".deck-controls"],
+    title: "Apply to the ones you like",
+    text: "Tap Apply ↗ on a card to open the real application. Once you've sent it, swipe up or tap ✓ to count it.",
   },
   {
-    targets: ["#sort-select", "#resume-button"],
-    title: "See your best matches first",
-    text: "Add your resume (paste it or upload a PDF), then sort by ⭐ Best matches to see the internships that fit your skills first.",
-    addedIn: 2,
+    id: "level",
+    core: true,
+    // The card's contents, not the card: on wide screens the card stretches to match the column beside it.
+    targets: ["#player-banner", ".player-main", ".player-stats"],
+    title: "Level up as you apply",
+    text: "Every application earns XP and coins. Apply each day to keep your streak alive.",
   },
   {
-    targets: ["#alert-button"],
-    title: "Catch new internships",
-    text: "Set your search or filters, then tap 🔔 Alert me. When you open SwipeHire later, you'll see how many new ones fit.",
-    addedIn: 4,
-  },
-  {
+    id: "plan",
+    core: true,
     targets: ["#plan-line"],
     title: "Start with today's plan",
     text: "Tap here for today's short list: interviews, a follow-up to send, and saved internships to apply to. Finish it for bonus XP.",
     addedIn: 5,
   },
   {
-    // The card's contents, not the card: on wide screens the card stretches to match the column beside it.
-    targets: ["#player-banner", ".player-main", ".player-stats"],
-    title: "Level up as you apply",
-    text: "Every application earns XP and coins. Level up, unlock trophies, and apply each day to keep your streak alive.",
+    id: "tabs",
+    core: true,
+    targets: [".mode-switch"],
+    title: "Find your way around",
+    text: "Discover is the swipe deck. Browse tracks your applications, Stats shows how it's going, and Friends is for racing them. Tap ? up top for the full tour.",
+    addedIn: 2,
   },
   {
+    id: "filters",
+    targets: [".toolbar"],
+    title: "Find your kind of internship",
+    text: "Search, or open Filters to pick your field, location, degree, and term for a deck that fits you.",
+    tip: { targets: ["#filters-toggle", ".toolbar"], canWait: true, ready: ({ view, swipes, isSearching }) => view === "discover" && swipes >= 5 && !isSearching },
+  },
+  {
+    id: "matches",
+    targets: ["#sort-select", "#resume-button"],
+    title: "See your best matches first",
+    text: "Add your resume (paste it or upload a PDF), then sort by ⭐ Best matches to see the internships that fit your skills first.",
+    addedIn: 2,
+    tip: { targets: ["#resume-button"], canWait: true, ready: ({ view, swipes, hasResume }) => view === "discover" && swipes >= 15 && !hasResume },
+  },
+  {
+    id: "alerts",
+    targets: ["#alert-button"],
+    title: "Catch new internships",
+    text: "Set your search or filters, then tap 🔔 Alert me. When you open SwipeHire later, you'll see how many new ones fit.",
+    addedIn: 4,
+    tip: {
+      targets: ["#alert-button"],
+      text: "Tap 🔔 Alert me to save this search. When you open SwipeHire later, you'll see how many new ones fit.",
+      canWait: true,
+      ready: ({ hasAlerts, isSearching }) => isSearching && !hasAlerts,
+    },
+  },
+  {
+    id: "weekly",
     targets: [".weekly"],
     title: "Quests and weekly challenges",
     text: "Daily quests (just above) reset every night. Weekly challenges reset on Monday, and finishing all three earns that week's limited item.",
     addedIn: 2,
+    tip: {
+      targets: [".weekly"],
+      text: "Daily quests reset every night. Weekly challenges reset on Monday, and finishing all three earns that week's limited item.",
+      canWait: true,
+      ready: ({ applied }) => applied >= 2,
+    },
   },
   {
-    targets: [".mode-switch"],
-    title: "Track and review",
-    text: "Browse lists every internship and tracks each application's stage, notes, and interview dates. Stats shows how your search is going.",
-    addedIn: 2,
-  },
-  {
+    id: "own",
     targets: ["#browse-tab"],
     title: "Track ones you found elsewhere",
     text: "Applied on Handshake or LinkedIn? In Browse, tap + Add an internship. It earns XP and gets a stage, notes, and dates like any other.",
     addedIn: 4,
   },
   {
+    id: "apply-soon",
     targets: ["#browse-tab"],
     title: "Apply in time",
     text: "In Browse, Saved puts newer postings first under ⏳ Apply soon, since those close fastest.",
     addedIn: 3,
   },
   {
+    id: "boss",
     targets: ["#browse-tab"],
     title: "Beat the interview boss",
     text: "In Browse, move an application to Online Assessment or Interview and a boss appears. Prep steps weaken it, and doing the interview beats it for XP and coins.",
     addedIn: 5,
+    tip: {
+      targets: ["#boss-battle", ".fight-boss-button", "#bosses"],
+      text: "This boss guards your interview or assessment. Check off prep steps in the application's details to weaken it, then tap I did it once you've done the real thing.",
+    },
   },
   {
+    id: "recap",
+    targets: [".mode-switch"],
+    title: "Play your season recap",
+    text: "In Stats, tap 🎬 My recap to see your season in a few quick cards and save it as a picture. It never shows company names.",
+    addedIn: 6,
+    tip: {
+      targets: ["#recap-button"],
+      text: "Tap here to see your season in a few quick cards and save it as a picture. It never shows company names.",
+    },
+  },
+  {
+    id: "friends",
     targets: ["#friends-tab"],
     title: "Bring your friends",
     text: "Log in and share your friend code to compare scores, race to a goal, and cheer each other on. Friends never see your applications, notes, or answers.",
     addedIn: 3,
+    tip: { targets: ["#friends-tab"], ready: ({ view }) => view === "friends" },
   },
   {
+    id: "answers",
     targets: ["#answers-button"],
     title: "Apply faster",
     text: "Save your details and common answers once, then copy them into any application, with {company} and {role} filled in for you.",
     addedIn: 2,
+    tip: { targets: ["#answers-button"], canWait: true, ready: ({ applied }) => applied >= 1 },
   },
   {
+    id: "shop",
     targets: ["#shop-button"],
     title: "Shop and locker",
     text: "Spend coins on card skins, celebrations, banners, and themes. New items every day, plus a limited item each week. Open your loot chests here too.",
+    tip: { targets: [".shop-tabs"] },
   },
 ];
 
-/** The steps to show: all of them, or only the ones added after `seenVersion`. */
-export function tourSteps(seenVersion = 0) {
-  return TOUR_STEPS.filter((step) => (step.addedIn ?? 1) > seenVersion);
-}
+/** The steps new players start with. */
+export const SHORT_TOUR = TOUR_STEPS.filter((step) => step.core);
 
 // Space around the highlighted area, and between it and the step card.
 const SPOTLIGHT_PADDING = 8;
@@ -106,9 +163,9 @@ const SCROLL_TOP_OFFSET = 88;
 
 let overlay = null;
 let stepIndex = 0;
-// The steps of the tour that's open, and whether it's the "What's new" version.
+// The steps of the tour that's open, and how many of them the player got to.
 let steps = TOUR_STEPS;
-let whatsNew = false;
+let shownCount = 0;
 let onClose = () => {};
 let settleTimer = null;
 
@@ -133,8 +190,23 @@ function targetRect(step) {
   return { left, top, width: right - left, height: bottom - top, bottom };
 }
 
-// Puts the spotlight over the step's targets and the card below them (or
-// above, if there's more room there), kept inside the screen.
+/** Puts a card below the given area (or above, if there's more room there), kept inside the screen. */
+export function placeCard(card, rect) {
+  const spaceBelow = window.innerHeight - rect.bottom;
+  const spaceAbove = rect.top;
+  const cardHeight = card.offsetHeight;
+  let top =
+    spaceBelow >= cardHeight + CARD_GAP + SPOTLIGHT_PADDING || spaceBelow >= spaceAbove
+      ? rect.bottom + SPOTLIGHT_PADDING + CARD_GAP
+      : rect.top - SPOTLIGHT_PADDING - CARD_GAP - cardHeight;
+  top = Math.min(Math.max(top, VIEWPORT_MARGIN), window.innerHeight - cardHeight - VIEWPORT_MARGIN);
+  const centeredLeft = rect.left + rect.width / 2 - card.offsetWidth / 2;
+  const left = Math.min(Math.max(centeredLeft, VIEWPORT_MARGIN), window.innerWidth - card.offsetWidth - VIEWPORT_MARGIN);
+  card.style.top = `${top}px`;
+  card.style.left = `${left}px`;
+}
+
+// Puts the spotlight over the step's targets and the card beside it.
 function position() {
   if (!overlay) return;
   const spotlight = overlay.querySelector(".tour-spotlight");
@@ -151,31 +223,20 @@ function position() {
   spotlight.style.top = `${rect.top - SPOTLIGHT_PADDING}px`;
   spotlight.style.width = `${rect.width + SPOTLIGHT_PADDING * 2}px`;
   spotlight.style.height = `${rect.height + SPOTLIGHT_PADDING * 2}px`;
-
-  const spaceBelow = window.innerHeight - rect.bottom;
-  const spaceAbove = rect.top;
-  const cardHeight = card.offsetHeight;
-  let top =
-    spaceBelow >= cardHeight + CARD_GAP + SPOTLIGHT_PADDING || spaceBelow >= spaceAbove
-      ? rect.bottom + SPOTLIGHT_PADDING + CARD_GAP
-      : rect.top - SPOTLIGHT_PADDING - CARD_GAP - cardHeight;
-  top = Math.min(Math.max(top, VIEWPORT_MARGIN), window.innerHeight - cardHeight - VIEWPORT_MARGIN);
-  const centeredLeft = rect.left + rect.width / 2 - card.offsetWidth / 2;
-  const left = Math.min(Math.max(centeredLeft, VIEWPORT_MARGIN), window.innerWidth - card.offsetWidth - VIEWPORT_MARGIN);
-  card.style.top = `${top}px`;
-  card.style.left = `${left}px`;
+  placeCard(card, rect);
 }
 
 function showStep(index) {
   stepIndex = index;
+  shownCount = Math.max(shownCount, index + 1);
   const step = steps[index];
   const isLast = index === steps.length - 1;
-  overlay.querySelector(".tour-count").textContent = `${whatsNew ? "What's new · " : ""}${index + 1} of ${steps.length}`;
+  overlay.querySelector(".tour-count").textContent = `${index + 1} of ${steps.length}`;
   overlay.querySelector(".tour-title").textContent = step.title;
   overlay.querySelector(".tour-text").textContent = step.text;
   overlay.querySelector(".tour-back").disabled = index === 0;
   const nextButton = overlay.querySelector(".tour-next");
-  nextButton.textContent = isLast ? (whatsNew ? "Got it" : "Start swiping") : "Next";
+  nextButton.textContent = isLast ? "Start swiping" : "Next";
 
   // Bring the step into view, then place the spotlight once scrolling settles.
   // Measured from the visible targets only (a step's banner, say, may be hidden).
@@ -198,7 +259,7 @@ function closeTour() {
   overlay.remove();
   overlay = null;
   document.body.classList.remove("tour-open");
-  onClose();
+  onClose(steps.slice(0, shownCount).map((step) => step.id));
 }
 
 function goTo(index) {
@@ -259,15 +320,13 @@ export function isTourOpen() {
 }
 
 /**
- * Starts the tour from its first step: every step, or with `seenVersion` only
- * the steps added since (a "What's new" tour). `closed()` runs when it's
- * finished or skipped, so the app can remember the player has seen it.
+ * Starts a tour of the given steps. `closed(shownIds)` runs when it's finished
+ * or skipped, with the steps the player got to, so the app can remember them.
  */
-export function startTour({ closed = () => {}, seenVersion = 0 } = {}) {
+export function startTour(tourSteps, closed) {
   if (overlay) return;
-  steps = tourSteps(seenVersion);
-  if (steps.length === 0) return;
-  whatsNew = seenVersion > 0;
+  steps = tourSteps;
+  shownCount = 0;
   onClose = closed;
   overlay = buildOverlay();
   document.body.append(overlay);

@@ -3216,6 +3216,32 @@ body.tour-open {
   gap: 8px;
 }
 
+/* One-time tips: the tour's card without the dimming, so the page stays usable. */
+
+.tip-card {
+  z-index: 30;
+  width: min(320px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 2px solid var(--accent);
+  text-align: left;
+  transition: none;
+  animation: tour-in 0.25s ease;
+}
+
+.tip-card .tour-count {
+  margin: 0 0 4px;
+}
+
+.tip-card .tour-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.tip-card .tour-text {
+  margin-bottom: 12px;
+  font-size: 0.9rem;
+}
+
 /* Item shop and locker */
 
 .shop-dialog {

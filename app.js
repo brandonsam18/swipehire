@@ -67,7 +67,9 @@ import { COINS, STREAK_FREEZE, applicationCoins, daysToFreeze, titleName, wallet
 import { renderStats } from "./stats-view.js";
 import { computeStats } from "./stats.js";
 import { applyPalette, setUpThemeToggle } from "./theme.js";
-import { TOUR_VERSION, isTourOpen, startTour } from "./tour.js";
+import { setUpTips, startQuietTime } from "./tips-view.js";
+import { hasSeenTour, mergeRecords, readRecord, readyTips } from "./tips.js";
+import { SHORT_TOUR, TOUR_STEPS, isTourOpen, startTour } from "./tour.js";
 import { WEEKLY_REWARD, timeLeft } from "./weekly.js";
 import {
   hideSplash,
@@ -92,9 +94,11 @@ const STORAGE_KEYS = {
   viewMode: "viewMode",
   playingAsGuest: "playingAsGuest",
   closedNoticesShown: "closedNoticesShown",
-  // Older versions saved only "tourSeen" (true), which means version 1 of the tour.
+  // From before the short tour: the long tour's version, or just "tourSeen" for the first one.
   tourSeen: "tourSeen",
   tourVersion: "tourVersion",
+  // The short tour and one-time tips shown in this browser (see tips.js).
+  helpSeen: "helpSeen",
   sortMode: "sortMode",
 };
 // Lets the welcome screen fade out before the tour begins.
@@ -1072,7 +1076,7 @@ function createBossButtons(posting, application) {
   const kind = prepKind(currentStage(application));
   if (!kind || application.battles?.[kind]) return [];
   const boss = bossFor(posting.id, kind, posting.company_name);
-  const button = createElement("button", "button button-secondary details-button", `${boss.icon} Fight boss · ❤️ ${bossHealth(application, kind)}`);
+  const button = createElement("button", "button button-secondary details-button fight-boss-button", `${boss.icon} Fight boss · ❤️ ${bossHealth(application, kind)}`);
   button.type = "button";
   button.setAttribute("aria-label", `Fight ${boss.name}`);
   button.addEventListener("click", () => openDetails(posting));
@@ -1825,39 +1829,69 @@ function playAsGuest() {
   startTourIfNew();
 }
 
-// ---------- First-time tour ----------
+// ---------- First-time tour and tips (see tour.js and tips.js) ----------
 
-// The newest tour version seen, in this browser or (for accounts) on any device; 0 if none.
-function seenTourVersion() {
-  const local = loadJson(STORAGE_KEYS.tourVersion, 0) || (loadJson(STORAGE_KEYS.tourSeen, false) ? 1 : 0);
-  const account = activity.seen.tourVersion ?? (activity.seen.tourDone ? 1 : 0);
-  return Math.max(local, account);
+function browserHelpRecord() {
+  return readRecord({
+    ...loadJson(STORAGE_KEYS.helpSeen, {}),
+    tourVersion: loadJson(STORAGE_KEYS.tourVersion, 0),
+    tourDone: loadJson(STORAGE_KEYS.tourSeen, false),
+  });
 }
 
-function rememberTourSeen() {
-  saveJson(STORAGE_KEYS.tourVersion, TOUR_VERSION);
-  if ((activity.seen.tourVersion ?? 0) < TOUR_VERSION) {
-    activity.seen = { ...activity.seen, tourDone: true, tourVersion: TOUR_VERSION };
-    saveActivity();
-  }
+// What the player has been shown. Guests are remembered by this browser too, so
+// moving their progress into an account doesn't start the tips over.
+function helpRecord() {
+  const record = readRecord(activity.seen);
+  return currentUser ? record : mergeRecords(record, browserHelpRecord());
 }
 
-// The "?" button replays every step; `seenVersion` limits it to what's new since then.
-function runTour({ seenVersion = 0 } = {}) {
+function rememberHelp(added) {
+  const { shortTourDone, seenTipIds } = mergeRecords(browserHelpRecord(), readRecord(added));
+  saveJson(STORAGE_KEYS.helpSeen, { shortTourDone, seenTipIds });
+  activity.seen = { ...activity.seen, ...mergeRecords(readRecord(activity.seen), readRecord(added)) };
+  saveActivity();
+}
+
+function swipeCount() {
+  return [appliedPostings, savedPostings, activity.passed].reduce((total, store) => total + Object.keys(store).length, 0);
+}
+
+// An account with no record of a tour belongs to someone who already took it in
+// this browser, if they were just playing here as a guest or the account has
+// progress. Otherwise it's someone new, maybe on a friend's laptop.
+function adoptBrowserHelpRecord() {
+  if (!currentUser || hasSeenTour(helpRecord()) || !hasSeenTour(browserHelpRecord())) return;
+  if (loadJson(STORAGE_KEYS.playingAsGuest, false) || swipeCount() > 0) rememberHelp(browserHelpRecord());
+}
+
+function runTour(steps) {
   if (isTourOpen() || isSplashOpen()) return;
   // The tour starts at the swipe deck, which only shows in Discover.
   if (viewMode !== "discover") setViewMode("discover");
-  const closed = () => {
-    rememberTourSeen();
+  startTour(steps, (shownIds) => {
+    rememberHelp({ shortTourDone: true, seenTipIds: shownIds });
+    startQuietTime();
     backToDeckOnPhone();
-  };
-  startTour({ closed, seenVersion });
+  });
 }
 
-// New players get the whole tour; players who saw an older one get just the new steps.
 function startTourIfNew() {
-  const seen = seenTourVersion();
-  if (seen < TOUR_VERSION) setTimeout(() => runTour({ seenVersion: seen }), TOUR_START_DELAY_MS);
+  adoptBrowserHelpRecord();
+  if (!hasSeenTour(helpRecord())) setTimeout(() => runTour(SHORT_TOUR), TOUR_START_DELAY_MS);
+}
+
+function tipsReadyNow() {
+  const record = helpRecord();
+  if (!startupDone || isTourOpen() || isSplashOpen() || !hasSeenTour(record)) return [];
+  return readyTips(record, {
+    view: viewMode,
+    swipes: swipeCount(),
+    applied: Object.keys(appliedPostings).length,
+    hasResume: Boolean(activity.resume.text),
+    hasAlerts: activity.alerts.length > 0,
+    isSearching: !isEmptySearch(currentSearch()),
+  });
 }
 
 function selectStatusTab(selectedTab) {
@@ -1926,7 +1960,8 @@ showMoreButton.addEventListener("click", () => {
 });
 document.getElementById("trophies-button").addEventListener("click", () => trophyDialog.showModal());
 document.getElementById("shop-button").addEventListener("click", () => openShop());
-document.getElementById("tour-button").addEventListener("click", () => runTour());
+document.getElementById("tour-button").addEventListener("click", () => runTour(TOUR_STEPS));
+setUpTips({ readySteps: tipsReadyNow, shown: (id) => rememberHelp({ seenTipIds: [id] }) });
 document.getElementById("answers-button").addEventListener("click", () => openAnswers());
 setUpAnswers();
 setUpDetails({

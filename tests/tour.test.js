@@ -1,34 +1,24 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { TOUR_STEPS, TOUR_VERSION, tourSteps } from "../tour.js";
+import { SHORT_TOUR, TOUR_STEPS } from "../tour.js";
 
-test("new players see every step; returning players see only what's new", () => {
-  assert.equal(tourSteps(0).length, TOUR_STEPS.length);
-  assert.equal(TOUR_STEPS.length, 14);
-  const newSince = (version) => tourSteps(version).map((step) => step.title);
-  assert.deepEqual(newSince(4), ["Start with today's plan", "Beat the interview boss"]);
-  assert.deepEqual(newSince(3), ["Catch new internships", "Start with today's plan", "Track ones you found elsewhere", "Beat the interview boss"]);
-  assert.deepEqual(newSince(1), [
-    "See your best matches first",
-    "Catch new internships",
-    "Start with today's plan",
-    "Quests and weekly challenges",
-    "Track and review",
-    "Track ones you found elsewhere",
-    "Apply in time",
-    "Beat the interview boss",
-    "Bring your friends",
-    "Apply faster",
-  ]);
-  assert.deepEqual(tourSteps(TOUR_VERSION), [], "nothing new for players who saw the latest tour");
+test("the first tour is 5 steps, and the ? button plays every step", () => {
+  assert.deepEqual(
+    SHORT_TOUR.map((step) => step.id),
+    ["swipe", "apply", "level", "plan", "tabs"],
+  );
+  assert.equal(TOUR_STEPS.length, 16);
+  assert.equal(new Set(TOUR_STEPS.map((step) => step.id)).size, TOUR_STEPS.length, "each step needs its own id");
 });
 
 test("every step highlights something that exists on the page", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  // Made by app.js, so it's not in the page file.
+  const madeLater = [".fight-boss-button"];
   for (const step of TOUR_STEPS) {
     assert.ok(step.title && step.text, "each step needs a title and text");
-    for (const selector of step.targets) {
+    for (const selector of [...step.targets, ...(step.tip?.targets ?? [])].filter((target) => !madeLater.includes(target))) {
       const found = selector.startsWith("#")
         ? html.includes(`id="${selector.slice(1)}"`)
         : new RegExp(`class="[^"]*\\b${selector.slice(1)}\\b`).test(html);
