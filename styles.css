@@ -4394,3 +4394,40 @@ body.splash-open {
   display: flex;
   gap: 8px;
 }
+
+/* Every opening for a role, in Job details */
+
+.job-openings {
+  margin-bottom: 14px;
+}
+
+.job-openings summary {
+  padding: 8px 0;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.job-openings-list {
+  display: grid;
+  gap: 6px;
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.job-opening {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+}
+
+.job-opening .button {
+  flex-shrink: 0;
+}

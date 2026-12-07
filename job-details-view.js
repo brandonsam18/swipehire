@@ -114,6 +114,27 @@ function renderActions(posting) {
   actions.replaceChildren(...buttons);
 }
 
+// When a role is open in several places, lists each opening with its own Apply link.
+function renderOpenings(posting) {
+  const openings = helpers.openingsOf(posting);
+  const section = document.getElementById("job-openings");
+  section.hidden = openings.length < 2;
+  section.open = false;
+  document.getElementById("job-openings-count").textContent = `See all ${openings.length} openings for this role`;
+  const where = (opening) => opening.locations.join(" · ") || "Location not listed";
+  document.getElementById("job-openings-list").replaceChildren(
+    ...[...openings]
+      .sort((a, b) => where(a).localeCompare(where(b)))
+      .map((opening) => {
+        const item = createElement("li", "job-opening");
+        const apply = helpers.createApplyLink(opening, "button button-secondary");
+        apply.setAttribute("aria-label", `${apply.getAttribute("aria-label")}: ${where(opening)}`);
+        item.append(createElement("span", "", where(opening)), apply);
+        return item;
+      }),
+  );
+}
+
 /** Opens the Job details panel for a posting. */
 export function openJobDetails(posting) {
   currentPosting = posting;
@@ -123,6 +144,7 @@ export function openJobDetails(posting) {
   // "Posted today" / "Posted yesterday", but dates keep their capital: "Posted Apr 13".
   const age = helpers.formatPostedAge(posting);
   document.getElementById("job-posted").textContent = `${posting.source === "own" ? "Added" : "Posted"} ${/^(Today|Yesterday)$/.test(age) ? age.toLowerCase() : age}`;
+  renderOpenings(posting);
   renderActions(posting);
   dialog.showModal();
   renderDescription(posting);

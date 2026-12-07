@@ -50,6 +50,7 @@ import { cachePostings, readCachedPostings } from "./postings-cache.js";
 import { prepKind, prepProgress } from "./prep.js";
 import { openResume, refreshResume, setUpResume } from "./resume-view.js";
 import { matchPosting, resumeSkills, stateCodeFrom } from "./resume.js";
+import { groupByRole, handledRoles, oneCardPerRole, roleKeyOf, roleLocations } from "./role-cards.js";
 import { ROLES, roleIdsOf } from "./roles.js";
 import { SCHOOL_YEARS, excludedForYear, isUnderclassPick, yearInfo } from "./school-year.js";
 import { openShop, renderShop, setUpShop } from "./shop-view.js";
@@ -153,6 +154,8 @@ function saveJson(key, value) {
 
 // Open postings, newest first: what Discover and the All tab show.
 let allPostings = [];
+// The same open postings grouped into roles (see role-cards.js).
+let openRoles = new Map();
 // Every posting in the data, open or closed, so saved and applied ones can still be shown after they close.
 let postingsById = new Map();
 let postingsLoaded = false;
@@ -253,9 +256,18 @@ function matchesStatus(posting) {
   return true;
 }
 
-// Postings you haven't applied to, saved, or passed on yet.
-function isUnseen(posting) {
-  return !(posting.id in appliedPostings) && !(posting.id in savedPostings) && !(posting.id in passedPostings);
+// A check for postings whose role you haven't applied to, saved, or passed on yet.
+function unseenCheck() {
+  const handled = handledRoles(activity, postingsById);
+  return (posting) => !handled.has(posting.roleKey);
+}
+
+const openingsOf = (posting) => openRoles.get(posting.roleKey) ?? [posting];
+const isTracked = (posting) => posting.id in appliedPostings || posting.id in savedPostings;
+
+/** The posting you applied to for this role, if it's still open. */
+function appliedOpening(posting) {
+  return openingsOf(posting).find((opening) => opening.id in appliedPostings);
 }
 
 function updateFilterCount() {
@@ -312,10 +324,9 @@ function createTags(posting) {
   if (matchTag) tags.append(matchTag);
   const field = fieldById(posting.fieldId);
   tags.append(createTag(`${field.emoji} ${field.name}`, "tag-field"));
-  const locationText =
-    posting.locations.length > 2
-      ? `${posting.locations.slice(0, 2).join(" · ")} +${posting.locations.length - 2} more`
-      : posting.locations.join(" · ");
+  // A saved or applied posting shows its own city; a card for a whole role shows them all.
+  const locations = isTracked(posting) ? posting.locations : roleLocations(posting, openingsOf(posting));
+  const locationText = locations.length > 2 ? `${locations.slice(0, 2).join(" · ")} +${locations.length - 2} more` : locations.join(" · ");
   if (locationText) tags.append(createTag(locationText));
   for (const term of posting.terms.filter((term) => term !== "N/A")) {
     tags.append(createTag(term));
@@ -376,6 +387,8 @@ function postingFacts(posting) {
     title: posting.title,
     // Kept for weekly challenges ("3 different fields", "70%+ matches").
     fieldId: posting.fieldId,
+    // Keeps the role's other cities out of the deck after this posting closes.
+    roleKey: posting.roleKey,
     ...(match ? { match: match.score } : {}),
   };
 }
@@ -529,9 +542,10 @@ function trackingStatus(posting) {
 }
 
 const SWIPE_ACTIONS = {
-  left: { store: passedPostings, act: (posting) => (passedPostings[posting.id] = new Date().toISOString()) },
-  right: { store: savedPostings, act: markSaved },
-  up: { store: appliedPostings, act: (posting) => markApplied(posting) },
+  // Passing is remembered by role, so every city goes at once.
+  left: { store: passedPostings, keyOf: (posting) => posting.roleKey, act: (posting) => (passedPostings[posting.roleKey] = new Date().toISOString()) },
+  right: { store: savedPostings, keyOf: (posting) => posting.id, act: markSaved },
+  up: { store: appliedPostings, keyOf: (posting) => posting.id, act: (posting) => markApplied(posting) },
 };
 
 function handleSwipe(posting, direction) {
@@ -543,7 +557,8 @@ function handleSwipe(posting, direction) {
 function undoLastSwipe() {
   const last = undoStack.pop();
   if (!last) return;
-  delete SWIPE_ACTIONS[last.direction].store[last.posting.id];
+  const { store, keyOf } = SWIPE_ACTIONS[last.direction];
+  delete store[keyOf(last.posting)];
   showToast(`↩ Brought back ${last.posting.company_name}`, "info");
   afterActivityChange();
 }
@@ -839,9 +854,15 @@ function renderSortControls() {
 
 // ---------- Job alerts (see alerts.js) ----------
 
-// What's new for an alert, leaving out postings already swiped in the normal deck.
+// What's new for an alert, one per role, leaving out roles already swiped in the normal
+// deck and ones that were already open somewhere that fits the alert.
 function newPostingsFor(alert) {
-  return newForAlert(alert, allPostings).filter((posting) => isUnseen(posting) && fitsYear(posting));
+  const added = newForAlert(alert, allPostings);
+  if (added.length === 0) return added;
+  const isUnseen = unseenCheck();
+  const wasOpen = (posting) =>
+    openingsOf(posting).some((opening) => (opening.added ?? 0) <= alert.seenUpTo && matchesSearch(opening, alert.search));
+  return oneCardPerRole(added.filter((posting) => isUnseen(posting) && fitsYear(posting) && !wasOpen(posting)));
 }
 
 function addAlert() {
@@ -891,7 +912,8 @@ function renderDiscover() {
   if (alertDeck) document.getElementById("alert-deck-name").textContent = `🔔 New for ${alertDeck.name}`;
   const search = currentSearch();
   const inDeck = (posting) => (alertDeck ? alertDeck.ids.has(posting.id) : matchesFilters(posting, search));
-  const deckPostings = sortPostings(allPostings.filter((posting) => inDeck(posting) && isUnseen(posting)));
+  const isUnseen = unseenCheck();
+  const deckPostings = sortPostings(oneCardPerRole(allPostings.filter((posting) => inDeck(posting) && isUnseen(posting))));
   renderDeck(deck, deckPostings, buildDeckCardContent, handleSwipe);
   for (const button of deckButtons) button.disabled = deckPostings.length === 0;
 
@@ -1245,7 +1267,10 @@ function renderBrowse() {
   const everything = own.length > 0 ? [...own, ...allPostings].sort((a, b) => b.date_posted - a.date_posted) : allPostings;
   const source = statusFilter === "all" ? everything : trackedPostings();
   const search = currentSearch();
-  const matching = sortPostings(source.filter((posting) => matchesFilters(posting, search) && matchesStatus(posting)));
+  let matching = source.filter((posting) => matchesFilters(posting, search) && matchesStatus(posting));
+  // Saved and Applied list each posting; All shows one per role, as the one you're tracking if there is one.
+  if (statusFilter === "all") matching = oneCardPerRole(matching, isTracked).map((posting) => appliedOpening(posting) ?? posting);
+  matching = sortPostings(matching);
   const noun = matching.length === 1 ? "internship" : "internships";
   summary.textContent = `${matching.length.toLocaleString()} ${noun}`;
   if (statusFilter === "saved") {
@@ -1307,10 +1332,11 @@ function fillSelect(select, values) {
   }
 }
 
+// How many roles have a posting with each key, to match the number of cards a filter shows.
 function countBy(postings, getKeys) {
   const counts = new Map();
-  for (const posting of postings) {
-    for (const key of getKeys(posting)) {
+  for (const openings of groupByRole(postings).values()) {
+    for (const key of new Set(openings.flatMap((posting) => [...getKeys(posting)]))) {
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
   }
@@ -1348,7 +1374,7 @@ function updateRoleSelect() {
 
 // Adds metro areas and states that have at least one posting, with posting counts.
 function fillLocationSelect() {
-  const remoteCount = allPostings.filter((posting) => posting.isRemoteUs).length;
+  const remoteCount = oneCardPerRole(allPostings.filter((posting) => posting.isRemoteUs)).length;
   locationSelect.querySelector('option[value="remote"]').textContent = `Remote in the US (${remoteCount})`;
 
   const metroCounts = countBy(allPostings, (posting) => posting.metroIds);
@@ -1406,6 +1432,8 @@ function enrichPosting(posting) {
   const hasRoles = isOwn(posting) ? posting.fieldId === "computing" : posting.source !== "adzuna";
   posting.roleIds = new Set(hasRoles ? roleIdsOf(posting) : []);
   posting.yearInfo = yearInfo(posting);
+  // The player's own internships are never combined with others.
+  posting.roleKey = isOwn(posting) ? posting.id : roleKeyOf(posting);
   return posting;
 }
 
@@ -1431,6 +1459,7 @@ function refillFilterOptions() {
 // Puts a set of open postings in the deck and lists.
 function useOpenPostings(openPostings) {
   allPostings = openPostings.map(enrichPosting).filter((posting) => posting.active).sort((a, b) => b.date_posted - a.date_posted);
+  openRoles = groupByRole(allPostings);
   postingsById = new Map([...closedPostings, ...allPostings].map((posting) => [posting.id, posting]));
   clearMatches();
   refreshOwnPostings();
@@ -1506,7 +1535,7 @@ async function loadPostings() {
 
   postingsLoaded = true;
   performance.mark("swipehire-postings-ready");
-  setLoadingStatus(`Dealt ${allPostings.length.toLocaleString()} internships!`);
+  setLoadingStatus(`Dealt ${openRoles.size.toLocaleString()} internships!`);
   finishStartup();
   loadClosedPostings();
   if (cached) refreshInBackground();
@@ -1766,7 +1795,7 @@ document.getElementById("alert-deck-close").addEventListener("click", closeAlert
 // Searching or filtering means the player is done with the alert's own deck.
 for (const type of ["input", "change"]) document.getElementById("toolbar").addEventListener(type, closeAlertDeck);
 setUpOwnPostings({
-  findSimilar: (details) => similarPostings(postingsById.values(), details),
+  findSimilar: (details) => similarPostings(postingsById.values(), details).map((posting) => appliedOpening(posting) ?? posting),
   statusOf: trackingStatus,
   add: addOwnPosting,
   update: updateOwnPosting,
@@ -1777,6 +1806,7 @@ document.getElementById("own-add-button").addEventListener("click", () => openOw
 setUpJobDetails({
   createTags,
   createEditButton,
+  openingsOf,
   createApplyLink,
   formatPostedAge,
   isSaved: (posting) => posting.id in savedPostings,

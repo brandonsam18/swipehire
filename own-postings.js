@@ -3,6 +3,7 @@
 // posting like any other, so stages, notes, stats, and exports all work on it.
 // One is always either saved or applied, so it never drops out of every list.
 import { FIELDS } from "./fields.js";
+import { oneCardPerRole } from "./role-cards.js";
 import { roleIdsOf } from "./roles.js";
 
 export const OWN_SOURCE = "own";
@@ -135,8 +136,9 @@ export function similarPostings(postings, { company, title, url }) {
     if (link && linkKey(posting.url) === link) likeness = 2;
     if (likeness >= 0.6) found.push({ posting, likeness });
   }
-  return found
+  const closestFirst = found
     .sort((a, b) => b.likeness - a.likeness || Number(b.posting.active) - Number(a.posting.active) || b.posting.date_posted - a.posting.date_posted)
-    .slice(0, MAX_SIMILAR)
     .map(({ posting }) => posting);
+  // One per role, so a job posted in many cities doesn't fill the list.
+  return oneCardPerRole(closestFirst).slice(0, MAX_SIMILAR);
 }

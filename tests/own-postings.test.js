@@ -41,7 +41,7 @@ test("an application can be backdated, but not put in the future", () => {
 });
 
 test("postings already listed are spotted by link, or by company and role", () => {
-  const listed = (id, company_name, title, url = "https://example.com/other") => ({ id, company_name, title, url, active: true, date_posted: 1 });
+  const listed = (id, company_name, title, url = "https://example.com/other") => ({ id, roleKey: id, company_name, title, url, active: true, date_posted: 1 });
   const postings = [
     listed("swe", "Acme, Inc.", "Software Engineer Intern - Summer 2027", "https://jobs.acme.com/1/?utm_source=x"),
     listed("sales", "Acme", "Sales Intern"),
