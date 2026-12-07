@@ -3216,6 +3216,141 @@ body.tour-open {
   gap: 8px;
 }
 
+/* Feedback: the form anyone can send, and the owner's list */
+
+.feedback-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  margin: 24px 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.feedback-dialog {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.feedback-form {
+  display: grid;
+  gap: 10px;
+}
+
+.feedback-form p {
+  margin: 0;
+}
+
+.feedback-label {
+  font-weight: 600;
+}
+
+.feedback-faces {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.feedback-face {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 4px;
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.feedback-face[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.feedback-face-emoji {
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+/* Phones zoom in on text boxes with smaller type. */
+#feedback-text {
+  font-size: 1rem;
+  resize: vertical;
+}
+
+#feedback-send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.feedback-thanks {
+  text-align: center;
+}
+
+.feedback-thanks-title {
+  margin: 8px 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.feedback-read-button {
+  margin-right: 8px;
+}
+
+.feedback-read-note {
+  margin: 0 0 12px;
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+
+.feedback-read-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feedback-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+
+.feedback-entry-face {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.feedback-entry-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.feedback-entry-text {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.feedback-entry-empty,
+.feedback-entry-info {
+  color: var(--muted);
+}
+
+.feedback-entry-info {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
 /* One-time tips: the tour's card without the dimming, so the page stays usable. */
 
 .tip-card {

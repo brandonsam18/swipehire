@@ -10,17 +10,17 @@ const NEW_PLAYER = readRecord({ shortTourDone: true });
 test("new players get the tour once, then a tip for each other feature", () => {
   assert.equal(hasSeenTour(readRecord(undefined)), false);
   assert.equal(hasSeenTour(NEW_PLAYER), true);
-  assert.deepEqual(ids(unseenTips(NEW_PLAYER)), ["filters", "matches", "alerts", "weekly", "boss", "recap", "friends", "answers", "shop"]);
+  assert.deepEqual(ids(unseenTips(NEW_PLAYER)), ["feedback", "filters", "matches", "alerts", "weekly", "boss", "recap", "friends", "answers", "shop"]);
 });
 
 test("players who took the long tour don't repeat it, and only get tips for what's newer", () => {
   assert.equal(hasSeenTour(readRecord({ tourDone: true })), true);
-  assert.deepEqual(ids(unseenTips(readRecord({ tourVersion: 5 }))), ["recap"]);
-  assert.deepEqual(ids(unseenTips(readRecord({ tourVersion: 3 }))), ["alerts", "boss", "recap"]);
+  assert.deepEqual(ids(unseenTips(readRecord({ tourVersion: 5 }))), ["feedback", "recap"]);
+  assert.deepEqual(ids(unseenTips(readRecord({ tourVersion: 3 }))), ["feedback", "alerts", "boss", "recap"]);
 });
 
 test("replaying the tour doesn't bring old tips back", () => {
-  const replayed = mergeRecords(readRecord({ tourVersion: 5 }), readRecord({ shortTourDone: true, seenTipIds: ["recap"] }));
+  const replayed = mergeRecords(readRecord({ tourVersion: 5 }), readRecord({ shortTourDone: true, seenTipIds: ["feedback", "recap"] }));
   assert.deepEqual(unseenTips(replayed), []);
 });
 
@@ -30,7 +30,7 @@ test("a tip that was shown never comes back, even when two devices each showed o
   const laptop = { seen: { shortTourDone: true, seenTipIds: ["shop"] } };
   const remaining = ids(unseenTips(readRecord(mergeProgress(base, phone, laptop).seen)));
   assert.ok(!remaining.includes("boss") && !remaining.includes("shop"));
-  assert.equal(remaining.length, 7);
+  assert.equal(remaining.length, 8);
 });
 
 test("tips wait until they're useful", () => {
@@ -38,7 +38,7 @@ test("tips wait until they're useful", () => {
   // These only show once their part of the app is on screen.
   const whenReached = ["boss", "recap", "shop"];
   assert.deepEqual(ready({}), whenReached);
-  assert.ok(ready({ swipes: 5 }).includes("filters"));
+  assert.deepEqual(ready({ swipes: 5 }).slice(0, 2), ["feedback", "filters"], "asks for feedback first");
   assert.ok(!ready({ swipes: 5, isSearching: true }).includes("filters"), "already using them");
   assert.ok(ready({ swipes: 15 }).includes("matches"));
   assert.ok(!ready({ swipes: 15, hasResume: true }).includes("matches"), "already added a resume");

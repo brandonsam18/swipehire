@@ -256,3 +256,41 @@ test("a copy of the app with an older data format can't save over newer progress
   assert.equal((await write("ben", "users/ava", { applied: {}, version: 2 })).status, 403);
   assert.ok((await remove("ava", "users/ava")).ok);
 });
+
+// Sends feedback the way the app does, with the server filling in the time.
+async function sendFeedback(uid, overrides = {}) {
+  const fields = toValue({ face: "good", text: "Nice!", device: "phone", view: "discover", level: 2, ...overrides }).mapValue.fields;
+  const name = `projects/${PROJECT}/databases/(default)/documents/feedback/note`;
+  const headers = { "Content-Type": "application/json", ...(uid && { Authorization: `Bearer ${tokenFor(uid)}` }) };
+  const write = { update: { name, fields }, updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }] };
+  return (await fetch(`${DOCUMENTS}:commit`, { method: "POST", headers, body: JSON.stringify({ writes: [write] }) })).ok;
+}
+
+test("feedback: guests can send it, but only the owner can read or delete it", async () => {
+  await write("admin", "owners/brandon", { name: "owner" });
+  assert.ok(await sendFeedback(null));
+  assert.equal(await sendFeedback(null, { text: "Changed" }), false, "can't change it once sent");
+  for (const uid of [null, "ava"]) {
+    assert.equal((await read(uid, "feedback/note")).ok, false);
+    assert.equal((await read(uid, "feedback")).ok, false);
+    assert.equal((await remove(uid, "feedback/note")).ok, false);
+  }
+  assert.ok((await read("brandon", "feedback")).ok);
+  assert.ok((await remove("brandon", "feedback/note")).ok);
+  assert.ok(await sendFeedback("ava"), "players with accounts can send it too");
+});
+
+test("feedback with anything unexpected in it is refused", async () => {
+  for (const bad of [{ face: "angry" }, { text: "a".repeat(501) }, { text: 5 }, { device: "fridge" }, { view: "admin" }, { level: 0 }, { email: "a@x.edu" }]) {
+    assert.equal(await sendFeedback(null, bad), false, JSON.stringify(bad).slice(0, 40));
+  }
+  assert.equal((await write(null, "feedback/note", { face: "good", text: "", device: "phone", view: "stats", level: 1 })).ok, false, "needs the server's time");
+});
+
+test("no one can make themselves an owner", async () => {
+  await write("admin", "owners/brandon", { name: "owner" });
+  assert.equal((await write("ava", "owners/ava", { name: "owner" })).ok, false);
+  assert.equal((await read("ava", "owners/brandon")).ok, false);
+  assert.equal((await remove("brandon", "owners/brandon")).ok, false);
+  assert.ok((await read("brandon", "owners/brandon")).ok);
+});

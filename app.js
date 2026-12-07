@@ -25,6 +25,7 @@ import { setTextWithCoins } from "./coin-icon.js";
 import { renderPlan, setUpPlan } from "./daily-plan-view.js";
 import { planRows, updatedPlan, withDateChecked } from "./daily-plan.js";
 import { renderDeck, swipeTopCard } from "./deck.js";
+import { setUpFeedback, showOwnerTools } from "./feedback-view.js";
 import { createCalendarMenu, openDetails, setUpDetails, toggleBoss } from "./details-view.js";
 import { saveFile } from "./download.js";
 import { buildCsv, exportFileName, exportRows } from "./export.js";
@@ -1925,6 +1926,8 @@ function handleKeyDown(event) {
     accountDialog.open ||
     document.getElementById("alerts-dialog").open ||
     planDialog.open ||
+    document.getElementById("feedback-dialog").open ||
+    document.getElementById("feedback-read-dialog").open ||
     isTourOpen();
   if (!direction || viewMode !== "discover" || dialogOpen || isSplashOpen()) return;
   if (event.target.closest("input, select, textarea")) return;
@@ -2038,6 +2041,8 @@ yearSelect.addEventListener("change", () => {
   resetAndRender();
 });
 setUpRecap();
+setUpFeedback({ context: () => ({ view: viewMode, level: progress?.level ?? 1 }), currentUid: () => currentUser?.uid });
+document.getElementById("feedback-row").hidden = !accountsAvailable;
 document.getElementById("recap-button").addEventListener("click", playRecap);
 for (const id of ["export-stats-button", "export-browse-button"]) {
   document.getElementById(id).addEventListener("click", downloadSpreadsheet);
@@ -2085,6 +2090,7 @@ trophyDialog.addEventListener("click", (event) => {
 document.addEventListener("keydown", handleKeyDown);
 accountButton.addEventListener("click", () => {
   if (currentUser) {
+    showOwnerTools(currentUser.uid);
     accountDialog.showModal();
   } else {
     showWelcomeScreen({ closable: true });

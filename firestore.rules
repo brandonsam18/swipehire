@@ -147,5 +147,28 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/profiles/$(request.resource.data.to)).data.friends;
       allow delete: if signedIn() && request.auth.uid in [resource.data.from, resource.data.to];
     }
+
+    // SwipeHire's owner, who can read feedback: a document named after their account
+    // id, added by hand in the Firebase console. No one can change it from the app.
+    match /owners/{userId} {
+      allow get: if signedIn() && request.auth.uid == userId;
+    }
+
+    // Anonymous feedback. Anyone can send it, guests included, but only with these
+    // few fields. Only the owner can read or delete it, and no one can change it.
+    match /feedback/{feedbackId} {
+      allow create: if feedbackId.size() <= 40 && validFeedback(request.resource.data);
+      allow read, delete: if signedIn() && exists(/databases/$(database)/documents/owners/$(request.auth.uid));
+    }
+
+    function validFeedback(data) {
+      return data.keys().hasOnly(["face", "text", "device", "view", "level", "createdAt"])
+        && data.face in ["confused", "good", "love"]
+        && data.text is string && data.text.size() <= 500
+        && data.device in ["phone", "laptop"]
+        && data.view in ["discover", "browse", "stats", "friends"]
+        && data.level is int && data.level >= 1 && data.level <= 100
+        && data.createdAt == request.time;
+    }
   }
 }

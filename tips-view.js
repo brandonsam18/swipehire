@@ -59,12 +59,22 @@ function updateCurrent() {
 function openTip(step, target) {
   const card = createElement("div", "tour-card tip-card", "");
   card.setAttribute("role", "status");
-  const button = createElement("button", "button applied-button", "Got it");
-  button.type = "button";
-  button.addEventListener("click", closeTip);
+  const { action } = step.tip;
+  const closeButton = createElement("button", `button ${action ? "button-secondary" : "applied-button"}`, action ? "Not now" : "Got it");
+  closeButton.type = "button";
+  closeButton.addEventListener("click", closeTip);
   const buttons = createElement("div", "tour-buttons", "");
-  buttons.append(button);
-  card.append(createElement("p", "tour-count", "💡 Tip"), createElement("p", "tour-title", step.title), createElement("p", "tour-text", step.tip.text ?? step.text), buttons);
+  buttons.append(closeButton);
+  if (action) {
+    const actionButton = createElement("button", "button applied-button", action.label);
+    actionButton.type = "button";
+    actionButton.addEventListener("click", () => {
+      closeTip();
+      document.querySelector(action.opens).click();
+    });
+    buttons.append(actionButton);
+  }
+  card.append(createElement("p", "tour-count", "💡 Tip"), createElement("p", "tour-title", step.tip.title ?? step.title), createElement("p", "tour-text", step.tip.text ?? step.text), buttons);
   // Panels sit above the page, so a tip about something in one goes inside it.
   (target.closest("dialog") ?? document.body).append(card);
   current = { card, target };

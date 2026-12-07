@@ -5,7 +5,7 @@
 
 // `core` steps make up the short tour. `tip` says where a step's one-time tip
 // goes, with `ready` for when it's useful (see readyTips) and `canWait` for ones
-// that suggest something to try next. Steps with neither are explained on the
+// that suggest something to try next. An `action` adds a button that opens something. Steps with neither are explained on the
 // page itself. `addedIn` is the tour version a step first appeared in (1 when
 // left out); players who took a long tour before get tips only for newer steps.
 export const TOUR_STEPS = [
@@ -46,6 +46,21 @@ export const TOUR_STEPS = [
     title: "Find your way around",
     text: "Discover is the swipe deck. Browse tracks your applications, Stats shows how it's going, and Friends is for racing them. Tap ? up top for the full tour.",
     addedIn: 2,
+  },
+  {
+    id: "feedback",
+    targets: ["#feedback-button"],
+    title: "Tell us what you think",
+    text: "Something confusing or missing? Tap 💬 Feedback and pick a face. It's anonymous.",
+    addedIn: 7,
+    tip: {
+      targets: ["#feedback-button", ".mode-switch"],
+      title: "What was confusing or missing?",
+      text: "Tell us in a few seconds, and it'll help decide what gets fixed. It's anonymous.",
+      action: { label: "💬 Tell us", opens: "#feedback-button" },
+      canWait: true,
+      ready: ({ view, swipes }) => view === "discover" && swipes >= 5,
+    },
   },
   {
     id: "filters",
