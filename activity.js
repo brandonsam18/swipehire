@@ -1,12 +1,13 @@
 // The player's activity: applications, saves, passes, and which trophies and
 // level they've already celebrated. Guests keep it in this browser; logged-in
 // players keep it in their account, so it follows them to every device.
-import { loadCloudProgress, saveCloudProgress } from "./account.js";
+import { loadCloudProgress, updateCloudProgress, watchCloudProgress } from "./account.js";
 import { mergeAlerts } from "./alerts.js";
 import { emptyAnswers, mergeAnswers } from "./answers.js";
 import { emptyPlan, mergePlans } from "./daily-plan.js";
 import { emptyResume } from "./resume.js";
 import { emptyWallet } from "./shop.js";
+import { createSync } from "./sync.js";
 
 const GUEST_STORAGE_KEYS = {
   applied: "appliedPostings",
@@ -22,6 +23,7 @@ const GUEST_STORAGE_KEYS = {
 };
 // Waits for a pause in swiping so a burst of swipes becomes one save.
 const CLOUD_SAVE_DELAY_MS = 800;
+const UNSAVED_KEY = "unsavedProgress";
 const POSTING_STORES = ["applied", "saved", "passed", "own"];
 
 function emptySeen() {
@@ -49,9 +51,10 @@ export const activity = {
   plan: emptyPlan(),
 };
 
-let userId = null;
+// Keeps a logged-in player's progress matched with their account; null for guests.
+let sync = null;
 let cloudSaveTimer = null;
-let onSyncStatus = () => {};
+let syncHooks = { status: () => {}, progressArrived: () => {}, canReplace: () => true };
 
 function readJson(key) {
   try {
@@ -71,7 +74,7 @@ function writeGuestActivity() {
       localStorage.setItem(key, JSON.stringify(activity[part]));
     }
   } catch {
-    onSyncStatus("local-error");
+    syncHooks.status("local-error");
   }
 }
 
@@ -141,11 +144,15 @@ export function guestActivitySummary() {
   return { applied, saved, isEmpty: applied + saved + passed === 0 };
 }
 
+function stopSync() {
+  clearTimeout(cloudSaveTimer);
+  sync?.stop();
+  sync = null;
+}
+
 /** Plays as a guest, with progress kept in this browser. */
 export function useGuest() {
-  clearTimeout(cloudSaveTimer);
-  cloudSaveTimer = null;
-  userId = null;
+  stopSync();
   replaceActivity(readGuestActivity());
 }
 
@@ -156,52 +163,65 @@ export function useGuest() {
  */
 export async function useAccount(id, { includeGuestProgress }) {
   const account = (await loadCloudProgress(id)) ?? {};
-  userId = id;
+  stopSync();
+  replaceActivity(account);
+  let started = false;
+  sync = createSync({
+    cloud: {
+      update: (change) => updateCloudProgress(id, change),
+      watch: (listener) => watchCloudProgress(id, listener),
+    },
+    progress: {
+      read: () => activity,
+      replace: (progress) => {
+        replaceActivity(progress);
+        if (started) syncHooks.progressArrived();
+      },
+    },
+    storage: window.localStorage,
+    storageKey: `${UNSAVED_KEY}:${id}`,
+    canReplace: () => syncHooks.canReplace(),
+    onStatus: (status) => syncHooks.status(status),
+    isOnline: () => navigator.onLine,
+  });
+  sync.start(account, activity);
+  started = true;
   if (includeGuestProgress) {
-    replaceActivity(mergeActivity(account, readGuestActivity()));
-    clearGuestActivity();
+    replaceActivity(mergeActivity(activity, readGuestActivity()));
     saveActivity();
-  } else {
-    replaceActivity(account);
+    sync.keep();
+    clearGuestActivity();
   }
 }
 
 /** Saves after every change: right away for guests, shortly after for accounts. */
 export function saveActivity() {
-  if (!userId) {
+  if (!sync) {
     writeGuestActivity();
     return;
   }
+  sync.changed();
   clearTimeout(cloudSaveTimer);
-  onSyncStatus("saving");
+  syncHooks.status("saving");
   cloudSaveTimer = setTimeout(flushCloudSave, CLOUD_SAVE_DELAY_MS);
 }
 
-/** Sends a waiting save now (before logging out or leaving the page). */
+/** Sends a waiting save now (before logging out or leaving the page, or once back online). */
 export async function flushCloudSave() {
-  if (!userId || cloudSaveTimer === null) return;
   clearTimeout(cloudSaveTimer);
-  cloudSaveTimer = null;
-  try {
-    await saveCloudProgress(userId, {
-      applied: activity.applied,
-      saved: activity.saved,
-      passed: activity.passed,
-      own: activity.own,
-      seen: activity.seen,
-      wallet: activity.wallet,
-      answers: activity.answers,
-      resume: activity.resume,
-      alerts: activity.alerts,
-      plan: activity.plan,
-    });
-    onSyncStatus("saved");
-  } catch {
-    onSyncStatus("error");
-  }
+  await sync?.save();
 }
 
-/** listener(status) hears "saving", "saved", "error", or "local-error". */
-export function setSyncStatusListener(listener) {
-  onSyncStatus = listener;
+/** Keeps unsaved account progress in this browser, in case the page closes before it's sent. */
+export function keepUnsavedProgress() {
+  sync?.keep();
+}
+
+/**
+ * `status(status)` hears "saving", "saved", "error", "outdated", or "local-error".
+ * `progressArrived()` runs after changes from another device are in `activity`, which
+ * waits until `canReplace()`.
+ */
+export function setSyncHooks(hooks) {
+  syncHooks = hooks;
 }

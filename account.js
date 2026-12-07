@@ -90,9 +90,35 @@ export async function loadCloudProgress(userId) {
   return snapshot.exists() ? snapshot.data() : null;
 }
 
-export async function saveCloudProgress(userId, progress) {
-  const { db, doc, setDoc, serverTimestamp } = await loadFirebase();
-  await setDoc(doc(db, "users", userId), { ...progress, updatedAt: serverTimestamp() });
+/**
+ * Saves change(progress) in one step, where `progress` is what the account holds at that
+ * moment (null for a new one). If another device saves at the same time, it runs again
+ * with the newer progress. Returns what was saved.
+ */
+export async function updateCloudProgress(userId, change) {
+  const { db, doc, runTransaction, serverTimestamp } = await loadFirebase();
+  const player = doc(db, "users", userId);
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(player);
+    const progress = change(snapshot.exists() ? snapshot.data() : null);
+    transaction.set(player, { ...progress, updatedAt: serverTimestamp() });
+    return progress;
+  });
+}
+
+/** Calls listener(progress) each time any device saves. Returns a function that stops listening. */
+export function watchCloudProgress(userId, listener) {
+  let stopped = false;
+  let unsubscribe = () => {};
+  loadFirebase().then(({ db, doc, onSnapshot }) => {
+    if (stopped) return;
+    // Firebase reconnects by itself; an error here means the player logged out.
+    unsubscribe = onSnapshot(doc(db, "users", userId), (snapshot) => listener(snapshot.exists() ? snapshot.data() : null), () => {});
+  });
+  return () => {
+    stopped = true;
+    unsubscribe();
+  };
 }
 
 const ERROR_MESSAGES = {

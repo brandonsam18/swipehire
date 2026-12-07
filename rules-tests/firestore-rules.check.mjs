@@ -247,3 +247,12 @@ test("profiles can share up to 10 moments", async () => {
   assert.ok((await write("brandon", "profiles/brandon", profile({ moments: [moment], trophies: ["first-steps", "hat-trick"] }))).ok);
   assert.equal((await write("brandon", "profiles/brandon", profile({ moments: Array(11).fill(moment) }))).ok, false);
 });
+
+test("a copy of the app with an older data format can't save over newer progress", async () => {
+  assert.ok((await write("ava", "users/ava", { applied: {} })).ok, "accounts from before versions still save");
+  assert.ok((await write("ava", "users/ava", { applied: {}, version: 1 })).ok);
+  assert.equal((await write("ava", "users/ava", { applied: {} })).status, 403);
+  assert.ok((await write("ava", "users/ava", { applied: {}, version: 1 })).ok);
+  assert.equal((await write("ben", "users/ava", { applied: {}, version: 2 })).status, 403);
+  assert.ok((await remove("ava", "users/ava")).ok);
+});

@@ -2,9 +2,10 @@ import { accountsAvailable, logOut, watchUser } from "./account.js";
 import {
   activity,
   flushCloudSave,
+  keepUnsavedProgress,
   guestActivitySummary,
   saveActivity,
-  setSyncStatusListener,
+  setSyncHooks,
   useAccount,
   useGuest,
 } from "./activity.js";
@@ -181,6 +182,10 @@ const passedPostings = activity.passed;
 let currentUser = null;
 let userKnown = false;
 let startupDone = false;
+// Whether the last save to the account failed.
+let syncFailing = false;
+// True while drawing changes another device made.
+let showingArrived = false;
 const VIEW_MODES = ["discover", "browse", "stats", "friends"];
 const savedViewMode = loadJson(STORAGE_KEYS.viewMode, "discover");
 let viewMode = VIEW_MODES.includes(savedViewMode) ? savedViewMode : "discover";
@@ -1158,6 +1163,12 @@ function planState() {
 function refreshPlan() {
   if (!startupDone) return;
   const state = planState();
+  if (showingArrived) {
+    // The other device already worked out whether today is done. Saving this device's
+    // answer too could have the two correcting each other forever.
+    renderPlan(planRows(updatedPlan(activity.plan, state), state));
+    return;
+  }
   const daysBefore = activity.plan.doneDays.length;
   activity.plan = updatedPlan(activity.plan, state);
   renderPlan(planRows(activity.plan, state));
@@ -1755,7 +1766,8 @@ async function handleUserChanged(user) {
 const SYNC_STATUS_TEXT = {
   saving: "Saving…",
   saved: "✓ Progress saved to your account.",
-  error: "⚠️ Couldn't save just now. Your next move will try again.",
+  error: "⚠️ Can't reach your account. Your changes are kept on this device and will save when you're back online.",
+  outdated: "⚠️ Refresh SwipeHire to keep saving to your account.",
 };
 
 function handleSyncStatus(status) {
@@ -1764,7 +1776,26 @@ function handleSyncStatus(status) {
     return;
   }
   syncStatus.textContent = SYNC_STATUS_TEXT[status];
-  if (status === "error") showToast("Couldn't save to your account. Check your connection.", "error");
+  if (status === "outdated") document.getElementById("refresh-bar").hidden = false;
+  // It keeps trying, so only the first failure in a row gets a pop-up.
+  if (status === "error" && !syncFailing) showToast("You're offline. Your changes are kept on this device and will save when you're back.", "error");
+  if (status !== "saving") syncFailing = status === "error";
+}
+
+// Open panels and a card being dragged are still using the progress they started with.
+function canShowArrivedProgress() {
+  return !document.querySelector("dialog[open], .deck-card.dragging, .deck-card.flying");
+}
+
+// Redraws everything that shows saved progress, after another device changed it.
+function showArrivedProgress() {
+  showingArrived = true;
+  refreshOwnPostings();
+  showSavedSchoolYear();
+  clearMatches();
+  updateGame({ celebrate: false });
+  if (startupDone) render();
+  showingArrived = false;
 }
 
 async function handleLogOut() {
@@ -2016,15 +2047,20 @@ accountDialog.addEventListener("click", (event) => {
 document.getElementById("log-out-button").addEventListener("click", handleLogOut);
 // Sends any waiting save before the tab is hidden or closed.
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") flushCloudSave();
+  // Kept here too, since phones can stop a page before the save goes through.
+  if (document.visibilityState === "hidden") keepUnsavedProgress();
   // Coming back on a new day brings a new plan.
   else refreshPlan();
+  flushCloudSave();
 });
+window.addEventListener("pagehide", keepUnsavedProgress);
+window.addEventListener("online", flushCloudSave);
+document.getElementById("refresh-button").addEventListener("click", () => location.reload());
 
 showLoadingScreen();
 setUpThemeToggle(document.getElementById("theme-toggle"));
 setUpWelcomeScreen({ onGuest: playAsGuest });
-setSyncStatusListener(handleSyncStatus);
+setSyncHooks({ status: handleSyncStatus, progressArrived: showArrivedProgress, canReplace: canShowArrivedProgress });
 renderAccountButton();
 watchUser(handleUserChanged);
 loadPostings();
