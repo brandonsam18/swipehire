@@ -12,7 +12,7 @@ function createElement(tag, className, text) {
   return element;
 }
 
-function formatWeek(date) {
+function formatDay(date) {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
@@ -56,7 +56,7 @@ function createWeeklyChart(weeks) {
     const isThisWeek = index === weeks.length - 1;
     const column = createElement("button", `week-column${isThisWeek ? " current" : ""}`);
     column.type = "button";
-    const label = `${isThisWeek ? "This week" : `Week of ${formatWeek(week.monday)}`}: ${week.count} application${week.count === 1 ? "" : "s"}`;
+    const label = `${isThisWeek ? "This week" : `Week of ${formatDay(week.monday)}`}: ${week.count} application${week.count === 1 ? "" : "s"}`;
     column.setAttribute("aria-label", label);
     const bar = createElement("span", "week-bar");
     bar.style.height = `${(week.count / max) * 100}%`;
@@ -82,7 +82,7 @@ function createWeeklyChart(weeks) {
   weeks.forEach((week, index) => {
     // A label every third week (and this week) keeps them from crowding on phones.
     const show = index % 3 === 0 || index === weeks.length - 1;
-    axis.append(createElement("span", "", show ? (index === weeks.length - 1 ? "Now" : formatWeek(week.monday)) : ""));
+    axis.append(createElement("span", "", show ? (index === weeks.length - 1 ? "Now" : formatDay(week.monday)) : ""));
   });
   chart.append(plot, tooltip, axis);
 
@@ -94,7 +94,7 @@ function createWeeklyChart(weeks) {
   table.append(head);
   for (const week of weeks) {
     const row = createElement("tr");
-    row.append(createElement("td", "", formatWeek(week.monday)), createElement("td", "", String(week.count)));
+    row.append(createElement("td", "", formatDay(week.monday)), createElement("td", "", String(week.count)));
     table.append(row);
   }
   details.append(table);
@@ -102,8 +102,8 @@ function createWeeklyChart(weeks) {
   return card;
 }
 
-/** Draws the Stats tab from computeStats() and the player's streaks. */
-export function renderStats(stats, { currentStreak, bestStreak }) {
+/** Draws the Stats tab from computeStats(), the player's streaks, and how many bosses they've beaten. */
+export function renderStats(stats, { currentStreak, bestStreak }, bossesBeaten) {
   if (stats.total === 0) {
     const empty = createElement("div", "stats-empty");
     empty.append(
@@ -143,9 +143,11 @@ export function renderStats(stats, { currentStreak, bestStreak }) {
   const facts = createCard("Quick facts");
   const factTiles = createElement("div", "stat-tiles");
   factTiles.append(
-    createTile("Busiest day", stats.busiestDay ?? "—"),
+    createTile("Biggest day", `${stats.biggestDay.count} applied`, formatDay(stats.biggestDay.date)),
+    createTile("Busiest weekday", stats.busiestDay ?? "—"),
     createTile("Days to a reply", stats.averageReplyDays === null ? "—" : String(stats.averageReplyDays), "average, once they reply"),
     createTile("Follow-ups sent", String(stats.followUps)),
+    createTile("Bosses beaten", String(bossesBeaten)),
   );
   facts.append(factTiles);
 

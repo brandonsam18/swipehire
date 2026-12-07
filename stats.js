@@ -35,6 +35,21 @@ function daysToReply(application) {
   return Math.max(0, (Math.min(...replies) - new Date(application.at).getTime()) / DAY_MS);
 }
 
+/** The day with the most applications, as { date, count }; the latest one if days tie. */
+function findBiggestDay(applications) {
+  const days = new Map();
+  for (const { at } of applications) {
+    const date = new Date(at);
+    date.setHours(0, 0, 0, 0);
+    days.set(date.getTime(), (days.get(date.getTime()) ?? 0) + 1);
+  }
+  let biggest = null;
+  for (const [time, count] of [...days].sort(([a], [b]) => b - a)) {
+    if (!biggest || count > biggest.count) biggest = { date: new Date(time), count };
+  }
+  return biggest;
+}
+
 /**
  * Everything the Stats tab shows.
  * @param applications list of { at, fieldId, reached, events }
@@ -95,6 +110,8 @@ export function computeStats(applications, now = new Date()) {
     pipeline,
     fields,
     busiestDay,
+    biggestDay: findBiggestDay(applications),
+    firstDay: total ? new Date(Math.min(...applications.map(({ at }) => new Date(at).getTime()))) : null,
     averageReplyDays,
     followUps: applications.flatMap((application) => application.events ?? []).filter((event) => event.fromNudge).length,
   };

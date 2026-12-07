@@ -94,7 +94,7 @@ export const FIELDS = [
 // SimplifyJobs only lists computing internships, so its other categories
 // (Software, AI/ML/Data, Product, ...) all belong here.
 const SIMPLIFY_DEFAULT_FIELD = "computing";
-const OTHER_FIELD = "other";
+export const OTHER_FIELD = "other";
 
 const FIELDS_BY_ADZUNA_CATEGORY = new Map(
   FIELDS.flatMap((field) => (field.adzunaCategories ?? []).map((category) => [category, field.id])),

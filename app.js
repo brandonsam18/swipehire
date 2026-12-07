@@ -17,7 +17,7 @@ import { eventType, formatEventTime, hasDetails, upcomingEvents } from "./applic
 import { askAfterApplying, clearApplyChecks, renderApplyCheck, setUpApplyCheck } from "./apply-check-view.js";
 import { APPLY_SOON_REASON, ageText, isApplySoon, postingAgeInDays, savedListOrder } from "./apply-soon.js";
 import { renderBosses } from "./bosses-view.js";
-import { BOSS_REWARDS, bossFor, bossHealth, withBossBeaten } from "./bosses.js";
+import { BOSS_REWARDS, beatenBosses, bossFor, bossHealth, withBossBeaten } from "./bosses.js";
 import { burstConfetti, showToast } from "./celebrate.js";
 import { playCelebration } from "./celebrations.js";
 import { challengeWins, resultMessage } from "./challenges.js";
@@ -55,6 +55,8 @@ import { OWN_SOURCE, ownPosting, similarPostings } from "./own-postings.js";
 import { cachePostings, readCachedPostings } from "./postings-cache.js";
 import { backToDeckOnPhone, setUpPhoneLayout } from "./phone-layout.js";
 import { prepKind, prepProgress } from "./prep.js";
+import { openRecap, setUpRecap } from "./recap-view.js";
+import { buildRecap } from "./recap.js";
 import { openResume, refreshResume, setUpResume } from "./resume-view.js";
 import { matchPosting, resumeSkills, stateCodeFrom } from "./resume.js";
 import { groupByRole, handledRoles, oneCardPerRole, roleKeyOf, roleLocations } from "./role-cards.js";
@@ -815,12 +817,23 @@ function downloadSpreadsheet() {
 
 // ---------- Stats ----------
 
-function renderCurrentStats() {
-  if (!progress) return;
+function currentStats() {
   const applications = Object.entries(appliedPostings).map(([postingId, application]) =>
     application.fieldId ? application : { ...application, fieldId: postingsById.get(postingId)?.fieldId },
   );
-  renderStats(computeStats(applications), progress);
+  return computeStats(applications);
+}
+
+function renderCurrentStats() {
+  if (!progress) return;
+  const stats = currentStats();
+  document.getElementById("recap-button").hidden = stats.total === 0;
+  renderStats(stats, progress, beatenBosses(appliedPostings).length);
+}
+
+function playRecap() {
+  const recap = buildRecap(currentStats(), progress, beatenBosses(appliedPostings).length);
+  if (recap) openRecap(recap);
 }
 
 // ---------- Best matches ----------
@@ -1989,6 +2002,8 @@ yearSelect.addEventListener("change", () => {
   saveActivity();
   resetAndRender();
 });
+setUpRecap();
+document.getElementById("recap-button").addEventListener("click", playRecap);
 for (const id of ["export-stats-button", "export-browse-button"]) {
   document.getElementById(id).addEventListener("click", downloadSpreadsheet);
 }

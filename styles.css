@@ -2298,8 +2298,172 @@ kbd {
 
 .stats-toolbar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 8px;
   margin-bottom: 12px;
+}
+
+/* My recap: full-screen cards in the theme's gradient, darkened so the light
+   text is readable on every theme. recap-picture.js draws the same background. */
+
+.recap-dialog {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  border: 0;
+  background: linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)), var(--game-gradient);
+  color: var(--brand-light);
+  overflow: hidden;
+}
+
+/* Full screen means no page scrollbar beside it. */
+html:has(.recap-dialog[open]) {
+  overflow: hidden;
+}
+
+.recap-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.recap-top,
+.recap-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 480px;
+}
+
+.recap-steps {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+
+.recap-step {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.recap-step.done {
+  background: var(--brand-light);
+}
+
+.recap-close {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.recap-stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+  padding: 12px 0;
+  text-align: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.recap-card {
+  animation: recap-rise 0.45s ease-out;
+}
+
+.recap-card p {
+  margin: 0;
+}
+
+.recap-emoji {
+  display: block;
+  margin-bottom: 16px;
+  font-size: 4.5rem;
+  line-height: 1.1;
+}
+
+.recap-intro,
+.recap-label {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.recap-value {
+  padding: 8px 0;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: clamp(2rem, 11.5vw, 5rem);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.recap-value-short {
+  font-size: clamp(5rem, 28vw, 9rem);
+}
+
+.recap-picture {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  cursor: default;
+  animation: recap-rise 0.45s ease-out;
+}
+
+.recap-status {
+  min-height: 1.4em;
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.recap-button {
+  flex: 1;
+  min-height: 48px;
+  padding: 0 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+}
+
+#recap-back {
+  flex: 0 0 56px;
+}
+
+.recap-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.recap-button-main {
+  background: var(--brand-light);
+  color: #12201c;
+}
+
+.recap-dialog :focus-visible {
+  outline: 2px solid var(--brand-light);
+  outline-offset: 3px;
+}
+
+@keyframes recap-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
 }
 
 /* Stats tab */
@@ -2528,6 +2692,11 @@ kbd {
   .meter-track {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+
+  .meter-figure {
+    text-align: right;
+    white-space: normal;
   }
 }
 
