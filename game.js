@@ -63,6 +63,9 @@ function stageRewards(applications) {
 // Following up from a nudge (see nudges.js) is a good habit, so it earns a little.
 export const FOLLOW_UP_REWARD = { xp: 20, coins: 5 };
 
+// For each day everything on Today's plan got done (see daily-plan.js).
+export const PLAN_REWARD = { xp: 100, coins: 20 };
+
 function followUpCount(applications) {
   return applications.flatMap((application) => application.events ?? []).filter((event) => event.fromNudge).length;
 }
@@ -193,8 +196,9 @@ function levelFor(xp) {
  * @param savedDates ISO dates of every saved posting
  * @param frozenDays "YYYY-MM-DD" days covered by a streak freeze, which count toward streaks
  * @param challengeWins friend challenges won (kept in the wallet)
+ * @param plansDone days that everything on Today's plan got done
  */
-export function computeProgress(applications, savedDates, { now = new Date(), frozenDays = [], challengeWins = 0 } = {}) {
+export function computeProgress(applications, savedDates, { now = new Date(), frozenDays = [], challengeWins = 0, plansDone = 0 } = {}) {
   const days = groupByDay(applications, savedDates);
   const todayKey = dayKey(now);
   const appliedDays = new Set([...days].filter(([, day]) => day.applications.length > 0).map(([key]) => key));
@@ -245,6 +249,7 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     stageReward.xp +
     followUps * FOLLOW_UP_REWARD.xp +
     prepDone * PREP_REWARD.xp +
+    plansDone * PLAN_REWARD.xp +
     stats.applicationCount * XP_PER_APPLICATION +
     stats.freshCount * XP_FRESH_BONUS +
     stats.saveCount * XP_PER_SAVE +
@@ -265,6 +270,7 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     stageCoins: stageReward.coins,
     followUpCoins: followUps * FOLLOW_UP_REWARD.coins,
     prepCoins: prepDone * PREP_REWARD.coins,
+    planCoins: plansDone * PLAN_REWARD.coins,
     weekly,
     weeklyCoins: weekly.challengesDone * WEEKLY_REWARD.coins,
     stageCounts,

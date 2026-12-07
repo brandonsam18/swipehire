@@ -19,6 +19,8 @@ import { burstConfetti, showToast } from "./celebrate.js";
 import { playCelebration } from "./celebrations.js";
 import { challengeWins, resultMessage } from "./challenges.js";
 import { setTextWithCoins } from "./coin-icon.js";
+import { renderPlan, setUpPlan } from "./daily-plan-view.js";
+import { planRows, updatedPlan, withDateChecked } from "./daily-plan.js";
 import { renderDeck, swipeTopCard } from "./deck.js";
 import { createCalendarMenu, openDetails, setUpDetails } from "./details-view.js";
 import { saveFile } from "./download.js";
@@ -32,6 +34,7 @@ import {
   STAGES,
   XP_PER_SAVE,
   FOLLOW_UP_REWARD,
+  PLAN_REWARD,
   applicationXp,
   computeProgress,
   currentStage,
@@ -95,6 +98,8 @@ const TOUR_START_DELAY_MS = 450;
 const CLOSED_NOTICE_NAMES = 2;
 // Rolling internships often fill after this many weeks, so older open postings get an "apply soon" hint.
 const AGING_POSTING_WEEKS = 6;
+// After this many swipes, phones drop the how-to line above the deck to save room.
+const SWIPES_TO_LEARN = 5;
 const PAGE_SIZE = 50;
 const SKELETON_CARD_COUNT = 6;
 // Smaller icons are blurry when scaled up, so those companies keep their letter.
@@ -131,6 +136,7 @@ const answersDialog = document.getElementById("answers-dialog");
 const detailsDialog = document.getElementById("details-dialog");
 const resumeDialog = document.getElementById("resume-dialog");
 const jobDialog = document.getElementById("job-dialog");
+const planDialog = document.getElementById("plan-dialog");
 const sortSelect = document.getElementById("sort-select");
 const playerBanner = document.getElementById("player-banner");
 const accountButton = document.getElementById("account-button");
@@ -723,6 +729,7 @@ function computeCurrentProgress() {
   return computeProgress(applications, Object.values(savedPostings), {
     frozenDays: activity.wallet.freezesUsed,
     challengeWins: challengeWins(activity.wallet.challenges),
+    plansDone: activity.plan.doneDays.length,
   });
 }
 
@@ -907,6 +914,8 @@ function closeAlertDeck() {
 }
 
 function renderDiscover() {
+  const swipes = [appliedPostings, savedPostings, passedPostings].reduce((total, store) => total + Object.keys(store).length, 0);
+  discoverView.classList.toggle("knows-swiping", swipes >= SWIPES_TO_LEARN);
   undoButton.disabled = undoStack.length === 0;
   if (!postingsLoaded) return;
   document.getElementById("alert-deck-bar").hidden = !alertDeck;
@@ -1049,52 +1058,113 @@ function createNudgeButton(text, label, onClick) {
   return button;
 }
 
-// Applications that have been quiet for two weeks, with ways to follow up, snooze, or stop reminders.
+// Ways to follow up, snooze, or stop reminders, for the Follow up card and Today's plan.
+function createFollowUpButtons({ postingId, application }) {
+  const posting = postingFor(postingId, application);
+  const company = posting.company_name;
+  const copyButton = createNudgeButton("📋 Copy message", `Copy a follow-up message for ${company}`, async () => {
+    const entry = followUpAnswer(activity.answers);
+    saveActivity();
+    const copied = await copyText(fillIn(entry.answer, posting));
+    copyButton.textContent = copied ? "✓ Copied" : "Couldn't copy";
+    setTimeout(() => {
+      copyButton.textContent = "📋 Copy message";
+    }, COPIED_FEEDBACK_MS);
+  });
+  const doneButton = createNudgeButton("✓ Followed up", `Mark ${company} as followed up`, () => {
+    appliedPostings[postingId] = withFollowUp(application);
+    showToast(`📨 Followed up with ${company}  +${FOLLOW_UP_REWARD.xp} XP · +${FOLLOW_UP_REWARD.coins} 🪙`, "xp");
+    afterActivityChange();
+  });
+  doneButton.classList.replace("button-secondary", "applied-button");
+  const snoozeButton = createNudgeButton("Snooze 7 days", `Remind me about ${company} in a week`, () => {
+    appliedPostings[postingId] = withSnooze(application);
+    showToast(`😴 Snoozed ${company} for a week`, "info");
+    afterActivityChange();
+  });
+  const offButton = createNudgeButton("✕", `Don't remind me about ${company}`, () => {
+    appliedPostings[postingId] = withRemindersOff(application);
+    showToast(`No more follow-up reminders for ${company}`, "info");
+    afterActivityChange();
+  });
+  offButton.title = "Don't remind me";
+
+  const buttons = createElement("div", "nudge-buttons");
+  buttons.append(copyButton, doneButton, snoozeButton, offButton);
+  return buttons;
+}
+
+// Applications that have been quiet for two weeks.
 function renderNudges() {
   const nudges = followUpNudges(appliedPostings);
   document.getElementById("nudges").hidden = nudges.length === 0;
   document.getElementById("nudge-list").replaceChildren(
-    ...nudges.map(({ postingId, application, daysQuiet }) => {
-      const posting = postingFor(postingId, application);
-      const company = posting.company_name;
+    ...nudges.map((nudge) => {
+      const company = postingFor(nudge.postingId, nudge.application).company_name;
       const item = createElement("li", "nudge");
-      item.append(
-        createElement("p", "nudge-text", `${company} · ${daysQuiet} days with no reply yet`),
-      );
-
-      const copyButton = createNudgeButton("📋 Copy message", `Copy a follow-up message for ${company}`, async () => {
-        const entry = followUpAnswer(activity.answers);
-        saveActivity();
-        const copied = await copyText(fillIn(entry.answer, posting));
-        copyButton.textContent = copied ? "✓ Copied" : "Couldn't copy";
-        setTimeout(() => {
-          copyButton.textContent = "📋 Copy message";
-        }, COPIED_FEEDBACK_MS);
-      });
-      const doneButton = createNudgeButton("✓ Followed up", `Mark ${company} as followed up`, () => {
-        appliedPostings[postingId] = withFollowUp(application);
-        showToast(`📨 Followed up with ${company}  +${FOLLOW_UP_REWARD.xp} XP · +${FOLLOW_UP_REWARD.coins} 🪙`, "xp");
-        afterActivityChange();
-      });
-      doneButton.classList.replace("button-secondary", "applied-button");
-      const snoozeButton = createNudgeButton("Snooze 7 days", `Remind me about ${company} in a week`, () => {
-        appliedPostings[postingId] = withSnooze(application);
-        showToast(`😴 Snoozed ${company} for a week`, "info");
-        afterActivityChange();
-      });
-      const offButton = createNudgeButton("✕", `Don't remind me about ${company}`, () => {
-        appliedPostings[postingId] = withRemindersOff(application);
-        showToast(`No more follow-up reminders for ${company}`, "info");
-        afterActivityChange();
-      });
-      offButton.title = "Don't remind me";
-
-      const buttons = createElement("div", "nudge-buttons");
-      buttons.append(copyButton, doneButton, snoozeButton, offButton);
-      item.append(buttons);
+      item.append(createElement("p", "nudge-text", `${company} · ${nudge.daysQuiet} days with no reply yet`), createFollowUpButtons(nudge));
       return item;
     }),
   );
+}
+
+// ---------- Today's plan (see daily-plan.js) ----------
+
+function planState() {
+  const savedOpen = Object.keys(savedPostings)
+    .map((id) => postingsById.get(id))
+    .filter((posting) => posting?.active && !appliedPostings[posting.id] && !appliedOpening(posting))
+    .sort((a, b) => b.date_posted - a.date_posted);
+  return {
+    applied: appliedPostings,
+    appliedFor: (postingId) => {
+      const posting = postingsById.get(postingId);
+      return appliedPostings[postingId] ?? appliedPostings[posting && appliedOpening(posting)?.id];
+    },
+    toApply: oneCardPerRole(savedOpen),
+    isSoon: applySoon,
+    savedDates: Object.values(savedPostings),
+  };
+}
+
+/**
+ * Brings the plan up to date and redraws it. A new day's plan isn't saved until
+ * the player does something: a tab left open overnight may hold old progress,
+ * and saving by itself would overwrite what they've done on another device.
+ */
+function refreshPlan() {
+  if (!startupDone) return;
+  const state = planState();
+  const daysBefore = activity.plan.doneDays.length;
+  activity.plan = updatedPlan(activity.plan, state);
+  renderPlan(planRows(activity.plan, state));
+  const daysDone = activity.plan.doneDays.length;
+  if (daysDone === daysBefore) return;
+  saveActivity();
+  updateGame({ celebrate: true });
+  if (daysDone > daysBefore) {
+    showToast(`☀️ Today's plan is done!  +${PLAN_REWARD.xp} XP · +${PLAN_REWARD.coins} 🪙`, "trophy");
+    burstConfetti();
+  }
+}
+
+function openPlanRow(row) {
+  if (row.kind === "save") {
+    planDialog.close();
+    setViewMode("discover");
+    deck.scrollIntoView({ block: "center" });
+    return;
+  }
+  const posting = postingsById.get(row.postingId);
+  if (row.kind === "apply") openJobDetails(posting);
+  // Dates and notes still open after a posting has left the data.
+  else openDetails(posting ?? { id: row.postingId, ...postingFor(row.postingId, row.application) });
+}
+
+function checkPlanDate(row, checked) {
+  activity.plan = withDateChecked(activity.plan, row.eventId, checked);
+  saveActivity();
+  refreshPlan();
 }
 
 // ---------- Apply soon (saved postings likely to close; see apply-soon.js) ----------
@@ -1304,6 +1374,7 @@ function render() {
   renderSortControls();
   renderAlerts();
   renderApplyCheck();
+  refreshPlan();
   discoverView.hidden = viewMode !== "discover";
   browseView.hidden = viewMode !== "browse";
   document.getElementById("stats-view").hidden = viewMode !== "stats";
@@ -1739,6 +1810,7 @@ function handleKeyDown(event) {
     jobDialog.open ||
     accountDialog.open ||
     document.getElementById("alerts-dialog").open ||
+    planDialog.open ||
     isTourOpen();
   if (!direction || viewMode !== "discover" || dialogOpen || isSplashOpen()) return;
   if (event.target.closest("input, select, textarea")) return;
@@ -1778,7 +1850,10 @@ document.getElementById("tour-button").addEventListener("click", () => runTour()
 document.getElementById("answers-button").addEventListener("click", () => openAnswers());
 setUpAnswers();
 setUpDetails({
-  changed: renderUpcoming,
+  changed: () => {
+    renderUpcoming();
+    refreshPlan();
+  },
   prepChanged: () => {
     updateGame({ celebrate: true });
     render();
@@ -1787,10 +1862,21 @@ setUpDetails({
 setUpApplyCheck({
   applied: () => appliedPostings,
   notFinished: moveBackToSaved,
-  // The only panel with an Apply button would cover the question.
-  beforeAsking: () => jobDialog.close(),
+  // Job details, and the plan that can open it, would cover the question.
+  beforeAsking: () => {
+    jobDialog.close();
+    planDialog.close();
+  },
 });
 setUpPhoneLayout();
+setUpPlan({
+  postingFor: ({ postingId, application }) => postingFor(postingId, application ?? {}),
+  canOpen: (row) => row.kind !== "apply" || postingsById.has(row.postingId),
+  maySoonClose: ({ postingId, done }) => !done && applySoon(postingsById.get(postingId)),
+  open: openPlanRow,
+  checkDate: checkPlanDate,
+  createFollowUpButtons,
+});
 setUpAlerts({
   alerts: () => activity.alerts.map((alert) => ({ alert, count: newPostingsFor(alert).length })),
   open: openAlertDeck,
@@ -1891,6 +1977,8 @@ document.getElementById("log-out-button").addEventListener("click", handleLogOut
 // Sends any waiting save before the tab is hidden or closed.
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") flushCloudSave();
+  // Coming back on a new day brings a new plan.
+  else refreshPlan();
 });
 
 showLoadingScreen();

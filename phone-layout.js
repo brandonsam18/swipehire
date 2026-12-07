@@ -1,7 +1,7 @@
-// Puts the swipe deck first on phones: the tabs go right under the top bar, and
-// the level, quests, and intro go below the deck. Wider screens keep the order
-// in index.html. The sections really move, rather than only looking moved with
-// CSS, so screen readers and the Tab key follow the order on screen.
+// Puts the swipe deck first on phones: the tabs and Today's plan go right under
+// the top bar, and the level, quests, and intro go below the deck. Wider screens
+// keep the order in index.html. The sections really move, rather than only
+// looking moved with CSS, so screen readers and the Tab key follow along.
 
 // Matches the phone rules in styles.css.
 const phoneScreen = window.matchMedia("(max-width: 640px)");
@@ -11,16 +11,17 @@ const JUMP_GAP = 12;
 
 const main = document.querySelector("main");
 const progressSection = document.getElementById("progress-section");
+const planLine = document.getElementById("plan-line");
 const intro = document.querySelector(".intro");
 const toolbar = document.getElementById("toolbar");
 const tabs = document.querySelector(".mode-switch");
 
 function arrange() {
   if (phoneScreen.matches) {
-    main.prepend(tabs);
+    main.prepend(tabs, planLine);
     main.append(progressSection, intro);
   } else {
-    main.prepend(intro, progressSection);
+    main.prepend(intro, planLine, progressSection);
     toolbar.after(tabs);
   }
 }

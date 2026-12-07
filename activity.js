@@ -4,6 +4,7 @@
 import { loadCloudProgress, saveCloudProgress } from "./account.js";
 import { mergeAlerts } from "./alerts.js";
 import { emptyAnswers, mergeAnswers } from "./answers.js";
+import { emptyPlan, mergePlans } from "./daily-plan.js";
 import { emptyResume } from "./resume.js";
 import { emptyWallet } from "./shop.js";
 
@@ -17,6 +18,7 @@ const GUEST_STORAGE_KEYS = {
   resume: "resume",
   own: "ownPostings",
   alerts: "jobAlerts",
+  plan: "dailyPlan",
 };
 // Waits for a pause in swiping so a burst of swipes becomes one save.
 const CLOUD_SAVE_DELAY_MS = 800;
@@ -43,6 +45,8 @@ export const activity = {
   resume: emptyResume(),
   // Saved searches and how far the player has looked (see alerts.js).
   alerts: [],
+  // Today's plan and the days it was finished (see daily-plan.js).
+  plan: emptyPlan(),
 };
 
 let userId = null;
@@ -97,6 +101,7 @@ function replaceActivity(source) {
   activity.answers = source.answers ?? emptyAnswers();
   activity.resume = { ...emptyResume(), ...source.resume };
   activity.alerts = source.alerts ?? [];
+  activity.plan = { ...emptyPlan(), ...source.plan };
 }
 
 // The account's progress wins wherever both have an entry for the same posting.
@@ -123,6 +128,7 @@ function mergeActivity(account, guest) {
   // The account's resume wins; a guest resume fills in only if the account has none.
   merged.resume = account.resume?.text ? account.resume : guest.resume ?? account.resume;
   merged.alerts = mergeAlerts(account.alerts ?? [], guest.alerts ?? []);
+  merged.plan = mergePlans(account.plan, guest.plan);
   return merged;
 }
 
@@ -187,6 +193,7 @@ export async function flushCloudSave() {
       answers: activity.answers,
       resume: activity.resume,
       alerts: activity.alerts,
+      plan: activity.plan,
     });
     onSyncStatus("saved");
   } catch {

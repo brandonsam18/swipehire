@@ -57,7 +57,7 @@ export const PREP_CHECKLISTS = {
       { id: "practice", text: "Practice questions for this kind of role", practice: true },
       { id: "stories", text: "Prepare 2–3 stories for behavioral questions: a challenge, teamwork, a mistake" },
       { id: "questions", text: "Write 2–3 questions to ask them" },
-      { id: "thank-you", text: "Send a thank-you note within a day afterward" },
+      { id: "thank-you", text: "Send a thank-you note within a day afterward", afterward: true },
     ],
   },
 };
@@ -78,6 +78,12 @@ export function prepProgress(application, kind) {
   const items = PREP_CHECKLISTS[kind].items;
   const done = items.filter((item) => checked.has(item.id)).length;
   return { done, total: items.length, complete: done === items.length };
+}
+
+/** Whether everything that comes before the interview or assessment is checked. */
+export function isPrepReady(application, kind) {
+  const checked = new Set(application.prep?.[kind] ?? []);
+  return PREP_CHECKLISTS[kind].items.every((item) => item.afterward || checked.has(item.id));
 }
 
 /** The application with one item checked or unchecked. */

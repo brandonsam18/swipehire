@@ -4487,6 +4487,10 @@ body.splash-open {
     display: block;
   }
 
+  .knows-swiping .deck-hint-phone {
+    display: none;
+  }
+
   .alert-line:not([hidden]) {
     display: block;
     overflow: hidden;
@@ -4514,5 +4518,102 @@ body.splash-open {
 
   .hud {
     margin-top: 32px;
+  }
+}
+
+/* Today's plan */
+
+.plan-line {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 12px;
+  padding: 0 16px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plan-line::after {
+  content: "›";
+  float: right;
+  color: var(--accent);
+}
+
+.plan-line.done {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.plan-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.plan-open {
+  display: flex;
+  flex: 1 1 150px;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plan-open:disabled {
+  cursor: default;
+}
+
+.plan-text {
+  display: grid;
+  min-width: 0;
+}
+
+.plan-title {
+  font-weight: 600;
+}
+
+.plan-open:hover:not(:disabled) .plan-title {
+  text-decoration: underline;
+}
+
+.plan-note {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.plan-row.done .plan-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+@media (max-width: 640px) {
+  .plan-line {
+    min-height: 40px;
+    margin-bottom: 10px;
+    padding: 0 14px;
   }
 }
