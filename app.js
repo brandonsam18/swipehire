@@ -47,6 +47,7 @@ import { followUpNudges, withFollowUp, withRemindersOff, withSnooze } from "./nu
 import { openOwnPosting, setUpOwnPostings } from "./own-postings-view.js";
 import { OWN_SOURCE, ownPosting, similarPostings } from "./own-postings.js";
 import { cachePostings, readCachedPostings } from "./postings-cache.js";
+import { backToDeckOnPhone, setUpPhoneLayout } from "./phone-layout.js";
 import { prepKind, prepProgress } from "./prep.js";
 import { openResume, refreshResume, setUpResume } from "./resume-view.js";
 import { matchPosting, resumeSkills, stateCodeFrom } from "./resume.js";
@@ -1695,7 +1696,11 @@ function runTour({ seenVersion = 0 } = {}) {
   if (isTourOpen() || isSplashOpen()) return;
   // The tour starts at the swipe deck, which only shows in Discover.
   if (viewMode !== "discover") setViewMode("discover");
-  startTour({ closed: rememberTourSeen, seenVersion });
+  const closed = () => {
+    rememberTourSeen();
+    backToDeckOnPhone();
+  };
+  startTour({ closed, seenVersion });
 }
 
 // New players get the whole tour; players who saw an older one get just the new steps.
@@ -1785,6 +1790,7 @@ setUpApplyCheck({
   // The only panel with an Apply button would cover the question.
   beforeAsking: () => jobDialog.close(),
 });
+setUpPhoneLayout();
 setUpAlerts({
   alerts: () => activity.alerts.map((alert) => ({ alert, count: newPostingsFor(alert).length })),
   open: openAlertDeck,

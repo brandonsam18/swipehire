@@ -1,5 +1,5 @@
-// Draws job alerts: the card on the main screen (only while something is new),
-// and the panel that lists every alert, to look through or delete.
+// Draws job alerts: the card on the main screen, or one line above the deck on
+// phones (both only while something is new), and the panel that lists every alert, to look through or delete.
 import { MAX_ALERTS, alertName } from "./alerts.js";
 
 const dialog = document.getElementById("alerts-dialog");
@@ -47,12 +47,24 @@ function createPanelItem({ alert, count }) {
   return item;
 }
 
-/** Redraws the card, the "Your alerts" button, and the panel. */
+// Phones get one line however many alerts have news; with several, it opens the panel to pick one.
+function renderAlertLine(withNews) {
+  const line = document.getElementById("alert-line");
+  line.hidden = withNews.length === 0;
+  if (line.hidden) return;
+  const [{ alert, count }] = withNews;
+  const onlyOne = withNews.length === 1;
+  line.textContent = onlyOne ? `🔔 ${count.toLocaleString()} new for ${alertName(alert.search)}` : `🔔 ${withNews.length} of your alerts have new internships`;
+  line.onclick = () => (onlyOne ? app.open(alert) : openAlerts());
+}
+
+/** Redraws the card, the phone line, the "Your alerts" button, and the panel. */
 export function renderAlerts() {
   const alerts = app.alerts();
   const withNews = alerts.filter(({ count }) => count > 0);
   card.hidden = withNews.length === 0;
   document.getElementById("alerts-card-list").replaceChildren(...withNews.map(createCardItem));
+  renderAlertLine(withNews);
   const manage = document.getElementById("alerts-manage");
   manage.hidden = alerts.length === 0;
   manage.textContent = `Your alerts (${alerts.length})`;

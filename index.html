@@ -124,7 +124,7 @@
           <button id="theme-toggle" class="theme-toggle" type="button"></button>
           <button id="account-button" class="account-button" type="button">Log in</button>
           <span class="chip chip-streak" title="Day streak"><span aria-hidden="true">🔥</span> <span id="topbar-streak">0</span></span>
-          <span class="chip chip-level" title="Your level">LV <span id="topbar-level">1</span></span>
+          <button id="level-button" class="chip chip-level" type="button" title="See your level and quests">LV <span id="topbar-level">1</span></button>
         </div>
       </div>
       <div id="apply-check" class="apply-check" role="region" aria-label="Finish applying" hidden>
@@ -152,7 +152,7 @@
         </p>
       </section>
 
-      <section class="hud" aria-label="Your progress">
+      <section id="progress-section" class="hud" aria-label="Your progress" tabindex="-1">
         <div id="player-card" class="player-card">
           <div id="player-banner" class="player-banner" aria-hidden="true" hidden></div>
           <div class="player-main">
@@ -280,7 +280,7 @@
       <div id="sort-row" class="sort-row">
         <label class="sort-label">
           <span>Sort</span>
-          <select id="sort-select">
+          <select id="sort-select" aria-label="Sort">
             <option value="newest">Newest first</option>
             <option value="best">⭐ Best matches</option>
           </select>
@@ -295,7 +295,9 @@
       </p>
 
       <section id="discover-view" class="discover-view" aria-label="Discover">
-        <p class="deck-hint">
+        <button id="alert-line" class="alert-line" type="button" hidden></button>
+        <p class="deck-hint deck-hint-phone">Swipe right to save, up if you applied, left to pass.</p>
+        <p class="deck-hint deck-hint-wide">
           Drag a card, tap a button, or use your arrow keys:
           <kbd>←</kbd> pass · <kbd>↑</kbd> applied · <kbd>→</kbd> save
         </p>

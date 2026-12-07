@@ -330,6 +330,10 @@ select {
 }
 
 .chip-level {
+  border: 0;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: pointer;
   background: var(--game-gradient);
   color: var(--brand-light);
 }
@@ -4181,9 +4185,9 @@ body.splash-open {
   justify-self: start;
 }
 
-/* The smallest phones have no room for the top bar's level chip; the player card shows the level too. */
+/* The smallest phones have room for one chip: the level, which jumps to the player card, where the streak shows too. */
 @media (max-width: 359px) {
-  .chip-level {
+  .chip-streak {
     display: none;
   }
 }
@@ -4430,4 +4434,85 @@ body.splash-open {
 
 .job-opening .button {
   flex-shrink: 0;
+}
+
+/* The deck comes first on phones (see phone-layout.js), so everything above it stays compact. */
+
+.hud:focus {
+  outline: none;
+}
+
+.alert-line,
+.deck-hint-phone {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .mode-switch {
+    margin: 10px auto;
+  }
+
+  .sort-row {
+    gap: 8px;
+    margin: 10px 0;
+  }
+
+  .sort-row .button,
+  .sort-label select {
+    min-height: 40px;
+    padding: 0 8px;
+    font-size: 0.8rem;
+  }
+
+  .alerts-manage {
+    padding-block: 4px;
+  }
+
+  .sort-label > span,
+  .deck-hint-wide,
+  .alerts-card {
+    display: none;
+  }
+
+  .sort-hint {
+    margin: 0 0 10px;
+  }
+
+  .deck-hint {
+    margin-bottom: 10px;
+    font-size: 0.8rem;
+  }
+
+  .deck-hint-phone {
+    display: block;
+  }
+
+  .alert-line:not([hidden]) {
+    display: block;
+    overflow: hidden;
+    width: 100%;
+    min-height: 40px;
+    margin-bottom: 10px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    color: var(--text);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .deck {
+    height: 360px;
+  }
+
+  .deck-controls {
+    margin-top: 34px;
+  }
+
+  .hud {
+    margin-top: 32px;
+  }
 }
