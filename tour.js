@@ -3,7 +3,7 @@
 // and can be replayed from the "?" button in the top bar.
 
 // Bump when steps are added, so players who saw an older tour get the new steps once.
-export const TOUR_VERSION = 4;
+export const TOUR_VERSION = 5;
 
 // `addedIn` marks the tour version a step first appeared in (1 when left out).
 export const TOUR_STEPS = [
@@ -28,6 +28,12 @@ export const TOUR_STEPS = [
     title: "Catch new internships",
     text: "Set your search or filters, then tap 🔔 Alert me. When you open SwipeHire later, you'll see how many new ones fit.",
     addedIn: 4,
+  },
+  {
+    targets: ["#plan-line"],
+    title: "Start with today's plan",
+    text: "Tap here for today's short list: interviews, a follow-up to send, and saved internships to apply to. Finish it for bonus XP.",
+    addedIn: 5,
   },
   {
     // The card's contents, not the card: on wide screens the card stretches to match the column beside it.
@@ -55,9 +61,15 @@ export const TOUR_STEPS = [
   },
   {
     targets: ["#browse-tab"],
-    title: "Apply in time, then prepare",
-    text: "In Browse, Saved puts newer postings first under ⏳ Apply soon, since those close fastest. Reached an online assessment or interview? Open 📝 Details for a prep checklist.",
+    title: "Apply in time",
+    text: "In Browse, Saved puts newer postings first under ⏳ Apply soon, since those close fastest.",
     addedIn: 3,
+  },
+  {
+    targets: ["#browse-tab"],
+    title: "Beat the interview boss",
+    text: "In Browse, move an application to Online Assessment or Interview and a boss appears. Prep steps weaken it, and doing the interview beats it for XP and coins.",
+    addedIn: 5,
   },
   {
     targets: ["#friends-tab"],
