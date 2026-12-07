@@ -46,13 +46,14 @@ export function coinsEarned(progress) {
     (progress.followUpCoins ?? 0) +
     (progress.prepCoins ?? 0) +
     (progress.planCoins ?? 0) +
+    (progress.battleCoins ?? 0) +
     (progress.weeklyCoins ?? 0)
   );
 }
 
-/** Chests earned: one per 5 applications, plus one for each day all daily quests were done. */
+/** Chests earned: one per 5 applications, one for each day all daily quests were done, and one for each flawless boss win. */
 export function chestsEarned(progress) {
-  return Math.floor(progress.applicationCount / APPLICATIONS_PER_CHEST) + progress.perfectQuestDays;
+  return Math.floor(progress.applicationCount / APPLICATIONS_PER_CHEST) + progress.perfectQuestDays + (progress.flawlessWins ?? 0);
 }
 
 /** Everything the shop needs to show: balance, chests, freezes, and owned items. */

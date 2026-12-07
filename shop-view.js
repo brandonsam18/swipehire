@@ -113,7 +113,7 @@ function renderChestStage(wallet) {
   document.getElementById("chest-text").textContent =
     wallet.chestsAvailable > 0
       ? `You have ${wallet.chestsAvailable} chest${wallet.chestsAvailable === 1 ? "" : "s"} to open!`
-      : `Next chest in ${wallet.applicationsToNextChest} application${wallet.applicationsToNextChest === 1 ? "" : "s"}, or finish all 3 daily quests.`;
+      : `Next chest in ${wallet.applicationsToNextChest} application${wallet.applicationsToNextChest === 1 ? "" : "s"}, or finish all 3 daily quests. Flawless boss wins earn one too.`;
   document.getElementById("open-chest-button").disabled = wallet.chestsAvailable === 0;
   const prizeText = document.getElementById("chest-prize");
   prizeText.hidden = !chestRevealText;

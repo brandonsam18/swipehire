@@ -204,6 +204,10 @@
             <ul id="weekly-list" class="quest-list"></ul>
             <p id="weekly-reward" class="weekly-reward"></p>
           </div>
+          <div id="bosses" class="upcoming" hidden>
+            <h2 class="quests-heading">⚔️ Boss battles <span id="boss-count" class="quests-reset"></span></h2>
+            <ul id="boss-list" class="upcoming-list"></ul>
+          </div>
           <div id="nudges" class="upcoming nudges" hidden>
             <h2 class="quests-heading">📨 Follow up <button id="edit-follow-up" class="link-button" type="button">Edit message</button></h2>
             <ul id="nudge-list" class="nudge-list"></ul>
@@ -357,6 +361,8 @@
         <button id="trophy-close" class="icon-button" type="button" aria-label="Close trophy case">✕</button>
       </div>
       <ul id="trophy-grid" class="trophy-grid"></ul>
+      <h3 class="boss-wall-heading">⚔️ Beaten bosses <span id="boss-wall-count"></span></h3>
+      <ul id="boss-wall" class="trophy-grid"></ul>
     </dialog>
 
     <dialog id="shop-dialog" class="trophy-dialog shop-dialog" aria-labelledby="shop-heading">
@@ -406,7 +412,7 @@
           <ul id="freeze-list" class="shop-list"></ul>
         </section>
 
-        <p class="shop-earn-hint">Earn coins by applying (10, +5 if fresh), saving (2), finishing quests (25), unlocking trophies (50), leveling up (100), finishing interview prep (15), finishing Today's plan (20), and winning friend challenges (150).</p>
+        <p class="shop-earn-hint">Earn coins by applying (10, +5 if fresh), saving (2), finishing quests (25), unlocking trophies (50), leveling up (100), finishing interview prep (15), finishing Today's plan (20), beating bosses (20 or 40), and winning friend challenges (150).</p>
       </div>
 
       <div id="locker-panel" role="tabpanel" hidden>
@@ -443,6 +449,17 @@
         </div>
         <button id="details-close" class="icon-button" type="button" aria-label="Close details">✕</button>
       </div>
+
+      <section id="boss-battle" class="shop-section boss-battle" aria-labelledby="boss-name" hidden>
+        <span id="boss-icon" class="boss-icon" aria-hidden="true"></span>
+        <div class="boss-info">
+          <h3 id="boss-name" class="boss-name"></h3>
+          <div class="boss-health"><div id="boss-health-fill" class="boss-health-fill"></div></div>
+          <p id="boss-health-text" class="boss-health-text" aria-live="polite"></p>
+        </div>
+        <p id="boss-text" class="boss-text"></p>
+        <button id="boss-button" class="button" type="button"></button>
+      </section>
 
       <section id="details-prep" class="shop-section prep-section" aria-labelledby="prep-heading" hidden>
         <div class="prep-header">

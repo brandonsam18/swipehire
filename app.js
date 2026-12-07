@@ -15,6 +15,8 @@ import { fillIn, followUpAnswer } from "./answers.js";
 import { eventType, formatEventTime, hasDetails, upcomingEvents } from "./application-details.js";
 import { askAfterApplying, clearApplyChecks, renderApplyCheck, setUpApplyCheck } from "./apply-check-view.js";
 import { APPLY_SOON_REASON, ageText, isApplySoon, postingAgeInDays, savedListOrder } from "./apply-soon.js";
+import { renderBosses } from "./bosses-view.js";
+import { BOSS_REWARDS, bossFor, bossHealth, withBossBeaten } from "./bosses.js";
 import { burstConfetti, showToast } from "./celebrate.js";
 import { playCelebration } from "./celebrations.js";
 import { challengeWins, resultMessage } from "./challenges.js";
@@ -22,7 +24,7 @@ import { setTextWithCoins } from "./coin-icon.js";
 import { renderPlan, setUpPlan } from "./daily-plan-view.js";
 import { planRows, updatedPlan, withDateChecked } from "./daily-plan.js";
 import { renderDeck, swipeTopCard } from "./deck.js";
-import { createCalendarMenu, openDetails, setUpDetails } from "./details-view.js";
+import { createCalendarMenu, openDetails, setUpDetails, toggleBoss } from "./details-view.js";
 import { saveFile } from "./download.js";
 import { buildCsv, exportFileName, exportRows } from "./export.js";
 import { FIELDS, fieldById, fieldIdOf } from "./fields.js";
@@ -667,6 +669,10 @@ function renderHud() {
   renderQuests(progress.quests);
   renderWeekly(progress.weekly);
   if (viewMode === "stats") renderCurrentStats();
+  renderBosses(appliedPostings, {
+    open: openApplication,
+    companyOf: (postingId) => postingFor(postingId, appliedPostings[postingId]).company_name,
+  });
   renderNudges();
   renderUpcoming();
   renderTrophies(progress.achievements);
@@ -981,7 +987,7 @@ function createPostingItem(posting) {
 
   if (application) {
     const tracking = createElement("div", "application-tracking");
-    tracking.append(createStageSelect(posting, application), createDetailsButton(posting, application));
+    tracking.append(createStageSelect(posting, application), createDetailsButton(posting, application), ...createBossButtons(posting, application));
     info.append(tracking);
   }
 
@@ -1043,11 +1049,28 @@ function createDetailsButton(posting, application) {
   return button;
 }
 
+// A way into the battle, while there's a boss to beat.
+function createBossButtons(posting, application) {
+  const kind = prepKind(currentStage(application));
+  if (!kind || application.battles?.[kind]) return [];
+  const boss = bossFor(posting.id, kind, posting.company_name);
+  const button = createElement("button", "button button-secondary details-button", `${boss.icon} Fight boss · ❤️ ${bossHealth(application, kind)}`);
+  button.type = "button";
+  button.setAttribute("aria-label", `Fight ${boss.name}`);
+  button.addEventListener("click", () => openDetails(posting));
+  return [button];
+}
+
 const COPIED_FEEDBACK_MS = 1500;
 
 // A posting for filling in {company} and {role}, even if it has left the internship data.
 function postingFor(postingId, application) {
   return postingsById.get(postingId) ?? { company_name: application.company ?? "the company", title: application.title ?? "role" };
+}
+
+// An application's notes, dates, and boss still open after its posting has left the data.
+function openApplication(postingId) {
+  openDetails({ id: postingId, ...postingFor(postingId, appliedPostings[postingId]) });
 }
 
 function createNudgeButton(text, label, onClick) {
@@ -1157,8 +1180,7 @@ function openPlanRow(row) {
   }
   const posting = postingsById.get(row.postingId);
   if (row.kind === "apply") openJobDetails(posting);
-  // Dates and notes still open after a posting has left the data.
-  else openDetails(posting ?? { id: row.postingId, ...postingFor(row.postingId, row.application) });
+  else openApplication(row.postingId);
 }
 
 function checkPlanDate(row, checked) {
@@ -1259,17 +1281,26 @@ function createStageSelect(posting, application) {
   return label;
 }
 
+// Hearing back with good news means the interview or assessment before it is done, so its boss falls.
+function withEarlierBossBeaten(application, nextStage) {
+  const stage = currentStage(application);
+  const movingUp = (stage === "assessment" && ["interview", "offer"].includes(nextStage)) || (stage === "interview" && nextStage === "offer");
+  if (!movingUp || application.battles?.[stage]) return application;
+  const { xp, coins } = BOSS_REWARDS[stage];
+  showToast(`💥 ${stage === "interview" ? "Boss" : "Mini-boss"} defeated!  +${xp} XP · +${coins} 🪙`, "trophy");
+  return withBossBeaten(application, stage);
+}
+
 function changeStage(posting, stageId) {
   const before = appliedPostings[posting.id];
-  const after = withStage(before, stageId);
+  const after = withStage(withEarlierBossBeaten(before, stageId), stageId);
   appliedPostings[posting.id] = after;
   const stage = stageById(stageId);
   const newlyReached = !before.reached?.[stageId] && after.reached[stageId];
   if (stageId === "rejected" && newlyReached) {
     showToast(`${stage.icon} Rejected by ${posting.company_name}. Every no gets you closer to a yes.  +${stage.xp} XP`, "info");
   } else if (newlyReached) {
-    const prepHint = prepKind(stageId) ? " Your prep checklist is in 📝 Details." : "";
-    showToast(`${stage.icon} ${stage.name} with ${posting.company_name}!  +${stage.xp} XP · +${stage.coins} 🪙${prepHint}`, "trophy");
+    showToast(`${stage.icon} ${stage.name} with ${posting.company_name}!  +${stage.xp} XP · +${stage.coins} 🪙`, "trophy");
     if (stageId === "offer") {
       burstConfetti();
       playCelebration(activity.wallet.celebration);
@@ -1278,6 +1309,11 @@ function changeStage(posting, stageId) {
     showToast(`Moved ${posting.company_name} to ${stage.name}`, "info");
   }
   afterActivityChange();
+  // Last, so trophies and quests finished by the move don't push it off the screen.
+  if (newlyReached && prepKind(stageId)) {
+    const boss = bossFor(posting.id, stageId, posting.company_name);
+    showToast(`${boss.icon} ${boss.name} appears! Prep to weaken it.`, "trophy");
+  }
 }
 
 // The Applied tab's strip of stages with counts; tapping one shows only those applications.
@@ -1875,6 +1911,10 @@ setUpPlan({
   maySoonClose: ({ postingId, done }) => !done && applySoon(postingsById.get(postingId)),
   open: openPlanRow,
   checkDate: checkPlanDate,
+  beatBoss: ({ postingId }) => {
+    openApplication(postingId);
+    toggleBoss();
+  },
   createFollowUpButtons,
 });
 setUpAlerts({

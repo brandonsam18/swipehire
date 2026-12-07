@@ -47,10 +47,11 @@ function createRow(row) {
   item.append(open);
 
   if (row.kind === "date" && (row.checked || !row.done)) {
-    const check = createElement("button", `button ${row.checked ? "button-secondary" : "applied-button"}`, row.checked ? "Undo" : "✓ Done");
+    const doneText = row.boss ? "⚔️ I did it" : "✓ Done";
+    const check = createElement("button", `button ${row.checked ? "button-secondary" : "applied-button"}`, row.checked ? "Undo" : doneText);
     check.type = "button";
     check.setAttribute("aria-label", `${row.checked ? "Undo" : "Done"}: ${title}`);
-    check.addEventListener("click", () => app.checkDate(row, !row.checked));
+    check.addEventListener("click", () => (row.boss && !row.checked ? app.beatBoss(row) : app.checkDate(row, !row.checked)));
     item.append(check);
   }
   if (row.kind === "follow-up" && !row.done) item.append(app.createFollowUpButtons(row));
@@ -75,7 +76,7 @@ export function renderPlan(rows) {
 /**
  * Wires up the line and panel. `postingFor(row)` names a row's company and role,
  * `canOpen(row)` and `open(row)` go to it, `maySoonClose(row)` flags saved postings,
- * `checkDate(row, checked)` checks off a date, and `createFollowUpButtons(row)`
+ * `checkDate(row, checked)` checks off a date, `beatBoss(row)` finishes one that's a boss battle, and `createFollowUpButtons(row)`
  * makes the same buttons as the Follow up card.
  */
 export function setUpPlan(appHooks) {

@@ -70,7 +70,13 @@ function dateRow(item, plan, { applied }, now) {
   const prep = day === "tomorrow" && PREP_EVENT_TYPES.has(event.type);
   // Moved to another day, so it isn't part of today anymore.
   if (!checked && day !== "today" && !prep) return null;
-  return { ...item, application, event, prep, checked, done: checked || (prep && isPrepReady(application, event.type)) };
+  // Beating the boss today means today's interview or assessment is over.
+  const win = application.battles?.[event.type];
+  const beatenToday = day === "today" && Boolean(win) && dayKey(new Date(win.at)) === dayKey(now);
+  const done = checked || beatenToday || (prep && isPrepReady(application, event.type));
+  // Whether finishing this is also the final blow.
+  const boss = day === "today" && application.stage === event.type && !win;
+  return { ...item, application, event, prep, checked, boss, done };
 }
 
 function followUpRow(item, { applied }, now) {

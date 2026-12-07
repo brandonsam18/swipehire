@@ -3,8 +3,10 @@
 // follow-ups). Edits save as the player types.
 import { activity, saveActivity } from "./activity.js";
 import { EVENT_TYPES, MAX_NOTES_LENGTH, eventType, newEvent } from "./application-details.js";
+import { battleKind, withBossBack, withBossBeaten } from "./bosses.js";
+import { renderBattle, setUpBattle } from "./bosses-view.js";
 import { buildIcs, calendarEvent, googleCalendarUrl, icsFileName } from "./calendar.js";
-import { showToast } from "./celebrate.js";
+import { burstConfetti, showToast } from "./celebrate.js";
 import { saveFile } from "./download.js";
 import { currentStage } from "./game.js";
 import { MAX_PREP_NOTES_LENGTH, PREP_CHECKLISTS, PREP_REWARD, prepItems, prepKind, prepProgress, withPrepItem } from "./prep.js";
@@ -121,7 +123,9 @@ function createEventRow(event) {
   deleteButton.type = "button";
   deleteButton.setAttribute("aria-label", "Delete this date");
   deleteButton.addEventListener("click", () => {
-    application.events = application.events.filter((candidate) => candidate.id !== event.id);
+    // Looked up now: checking off prep or beating the boss replaces the application.
+    const latest = currentApplication();
+    latest.events = latest.events.filter((candidate) => candidate.id !== event.id);
     detailsChanged();
     renderEvents();
   });
@@ -136,6 +140,7 @@ function createEventRow(event) {
 
 function renderPrep() {
   const application = currentApplication();
+  renderBattle(currentPostingId, application, battleKind(application));
   const kind = prepKind(currentStage(application));
   prepSection.hidden = !kind;
   if (!kind) return;
@@ -173,6 +178,18 @@ function togglePrepItem(kind, itemId, checked) {
   }
 }
 
+/** Beats the open application's boss, or brings it back if it was already beaten. */
+export function toggleBoss() {
+  const application = currentApplication();
+  const kind = battleKind(application);
+  const won = !application.battles?.[kind];
+  activity.applied[currentPostingId] = won ? withBossBeaten(application, kind) : withBossBack(application, kind);
+  saveActivity();
+  onPrepChange();
+  renderPrep();
+  if (won) burstConfetti();
+}
+
 // ---------- Dates ----------
 
 function renderEvents() {
@@ -207,12 +224,13 @@ export function openDetails(posting) {
 
 /**
  * Wires up the panel. `changed()` runs after every edit, to redraw the
- * Upcoming card; `prepChanged()` after a prep item is checked or unchecked,
+ * Upcoming card; `prepChanged()` after a prep item or boss changes,
  * to update XP, coins, and the prep count on the application.
  */
 export function setUpDetails({ changed, prepChanged }) {
   onDetailsChange = changed;
   onPrepChange = prepChanged;
+  setUpBattle(toggleBoss);
   notesInput.maxLength = MAX_NOTES_LENGTH;
   prepNotesInput.maxLength = MAX_PREP_NOTES_LENGTH;
   prepNotesInput.addEventListener("input", () => {

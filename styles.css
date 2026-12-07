@@ -4617,3 +4617,136 @@ body.splash-open {
     padding: 0 14px;
   }
 }
+
+/* Boss battles */
+
+.boss-battle:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-muted);
+}
+
+.boss-icon {
+  padding: 8px;
+  font-size: 3.2rem;
+  line-height: 1.2;
+}
+
+.boss-info {
+  min-width: 0;
+}
+
+.boss-name {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.boss-health {
+  display: block;
+  overflow: hidden;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.boss-health-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--danger);
+  transition: width 0.5s ease;
+}
+
+.boss-health-text {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.boss-text {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.boss-battle > .button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.boss-battle.won .boss-icon {
+  filter: grayscale(1);
+  opacity: 0.6;
+  transform: rotate(-20deg);
+}
+
+.boss-icon.hit {
+  animation: boss-hit 0.4s ease;
+}
+
+.boss-icon.beaten {
+  animation: boss-beaten 1s ease;
+}
+
+@keyframes boss-hit {
+  25% {
+    transform: translateX(-8px) rotate(-8deg);
+  }
+
+  50% {
+    transform: translateX(8px) rotate(8deg) scale(0.9);
+  }
+
+  75% {
+    transform: translateX(-5px);
+  }
+}
+
+@keyframes boss-beaten {
+  0% {
+    filter: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  30% {
+    filter: brightness(2);
+    opacity: 1;
+    transform: scale(1.35) rotate(-12deg);
+  }
+
+  60% {
+    filter: none;
+    opacity: 1;
+    transform: scale(1.1) rotate(20deg);
+  }
+}
+
+.boss-item-text {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.boss-item-name {
+  font-weight: 600;
+}
+
+.boss-item .boss-health {
+  height: 7px;
+}
+
+.boss-wall-heading {
+  margin: 22px 0 10px;
+}
+
+.boss-wall-empty {
+  grid-column: 1 / -1;
+}

@@ -1,6 +1,7 @@
 // Game rules: XP, levels, streaks, daily quests, and trophies.
 // Everything is calculated from the player's saved activity, so un-marking an
 // application takes its XP back and nothing can get out of sync.
+import { battleRewards } from "./bosses.js";
 import { PREP_REWARD, completedPrepCount } from "./prep.js";
 import { WEEKLY_REWARD, weeklyProgress } from "./weekly.js";
 
@@ -33,18 +34,22 @@ export function currentStage(application) {
 /**
  * Moves an application to a stage, returning the updated application.
  * Moving forward records the new stage. Moving back to an earlier stage forgets
- * the later ones (and any rejection). Rejected keeps the stages already reached.
+ * the later ones (and any rejection), along with bosses beaten there. Rejected keeps the stages already reached.
  */
 export function withStage(application, stageId, now = new Date()) {
   const reached = { ...application.reached };
+  const battles = { ...application.battles };
   if (stageId === "rejected") {
     reached.rejected ??= now.toISOString();
   } else {
     const index = STAGE_LADDER.indexOf(stageId);
-    for (const laterStage of [...STAGE_LADDER.slice(index + 1), "rejected"]) delete reached[laterStage];
+    for (const laterStage of [...STAGE_LADDER.slice(index + 1), "rejected"]) {
+      delete reached[laterStage];
+      delete battles[laterStage];
+    }
     if (stageId !== "applied") reached[stageId] ??= now.toISOString();
   }
-  return { ...application, stage: stageId, reached };
+  return { ...application, stage: stageId, reached, ...(application.battles ? { battles } : {}) };
 }
 
 /** Totals for the rewards every reached stage earns. */
@@ -243,6 +248,7 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
 
   const followUps = followUpCount(applications);
   const prepDone = completedPrepCount(applications);
+  const battles = battleRewards(applications);
   const weekly = weeklyProgress(applications, savedDates, now);
   const xp =
     weekly.challengesDone * WEEKLY_REWARD.xp +
@@ -250,6 +256,7 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     followUps * FOLLOW_UP_REWARD.xp +
     prepDone * PREP_REWARD.xp +
     plansDone * PLAN_REWARD.xp +
+    battles.xp +
     stats.applicationCount * XP_PER_APPLICATION +
     stats.freshCount * XP_FRESH_BONUS +
     stats.saveCount * XP_PER_SAVE +
@@ -271,6 +278,8 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     followUpCoins: followUps * FOLLOW_UP_REWARD.coins,
     prepCoins: prepDone * PREP_REWARD.coins,
     planCoins: plansDone * PLAN_REWARD.coins,
+    battleCoins: battles.coins,
+    flawlessWins: battles.chests,
     weekly,
     weeklyCoins: weekly.challengesDone * WEEKLY_REWARD.coins,
     stageCounts,
