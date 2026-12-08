@@ -13,7 +13,7 @@ export const XP_PER_SAVE = 10;
 export const FRESH_POSTING_DAYS = 3;
 
 // Where an application stands. Applied is where every application starts; the
-// next three are a ladder, and Rejected can happen at any point. Reaching a stage
+// next three are a ladder, and Rejected or Ghosted (no reply) can happen at any point. Reaching a stage
 // earns its reward once, and keeps it if the application is later rejected.
 export const STAGES = [
   { id: "applied", name: "Applied", shortName: "Applied", icon: "✓", xp: 0, coins: 0 },
@@ -21,8 +21,10 @@ export const STAGES = [
   { id: "interview", name: "Interview", shortName: "Interview", icon: "🎤", xp: 150, coins: 25 },
   { id: "offer", name: "Offer", shortName: "Offer", icon: "🎉", xp: 500, coins: 100 },
   { id: "rejected", name: "Rejected", shortName: "Rejected", icon: "🌧️", xp: 10, coins: 0 },
+  { id: "ghosted", name: "Ghosted", shortName: "Ghosted", icon: "👻", xp: 0, coins: 0 },
 ];
 const STAGE_LADDER = ["applied", "assessment", "interview", "offer"];
+const ENDINGS = ["rejected", "ghosted"];
 
 export function stageById(stageId) {
   return STAGES.find((stage) => stage.id === stageId) ?? STAGES[0];
@@ -36,16 +38,18 @@ export function currentStage(application) {
 /**
  * Moves an application to a stage, returning the updated application.
  * Moving forward records the new stage. Moving back to an earlier stage forgets
- * the later ones (and any rejection), along with bosses beaten there. Rejected keeps the stages already reached.
+ * the later ones (and any ending), along with bosses beaten there. Rejected and Ghosted replace
+ * each other and keep the stages already reached.
  */
 export function withStage(application, stageId, now = new Date()) {
   const reached = { ...application.reached };
   const battles = { ...application.battles };
-  if (stageId === "rejected") {
-    reached.rejected ??= now.toISOString();
+  for (const ending of ENDINGS) if (ending !== stageId) delete reached[ending];
+  if (ENDINGS.includes(stageId)) {
+    reached[stageId] ??= now.toISOString();
   } else {
     const index = STAGE_LADDER.indexOf(stageId);
-    for (const laterStage of [...STAGE_LADDER.slice(index + 1), "rejected"]) {
+    for (const laterStage of STAGE_LADDER.slice(index + 1)) {
       delete reached[laterStage];
       delete battles[laterStage];
     }

@@ -7,9 +7,12 @@ import { currentStage } from "./game.js";
 export const FOLLOW_UP_AFTER_DAYS = 14;
 export const SNOOZE_DAYS = 7;
 export const NUDGE_LIMIT = 3;
+export const GHOST_AFTER_DAYS = 60;
 const DAY_MS = 86400000;
 // Stages where a quiet application is worth a nudge; later stages already have news.
 const NUDGE_STAGES = new Set(["applied", "assessment"]);
+// Companies can go quiet after an interview too.
+const GHOST_STAGES = new Set(["applied", "assessment", "interview"]);
 
 /** "YYYY-MM-DDTHH:MM" in local time, the format application dates are stored in. */
 export function localDateTime(date) {
@@ -40,6 +43,25 @@ export function followUpNudges(appliedPostings, now = new Date(), limit = NUDGE_
     if (daysQuiet >= FOLLOW_UP_AFTER_DAYS) nudges.push({ postingId, application, daysQuiet });
   }
   return nudges.sort((a, b) => b.daysQuiet - a.daysQuiet).slice(0, limit);
+}
+
+// Days since the company last moved the application along. The player's own follow-ups don't count as news.
+function daysWithoutNews(application, now) {
+  const latest = Math.max(...[application.at, ...Object.values(application.reached ?? {})].map((time) => new Date(time).getTime()));
+  return Math.floor((now - latest) / DAY_MS);
+}
+
+/** Whether an application has gone so long without news that it can be marked ghosted. */
+export function canGhost(application, now = new Date()) {
+  return GHOST_STAGES.has(currentStage(application)) && daysWithoutNews(application, now) >= GHOST_AFTER_DAYS;
+}
+
+/** Applications that can be marked ghosted, quietest first, as { postingId, application, daysQuiet }. */
+export function ghostable(appliedPostings, now = new Date()) {
+  return Object.entries(appliedPostings)
+    .filter(([, application]) => canGhost(application, now))
+    .map(([postingId, application]) => ({ postingId, application, daysQuiet: daysWithoutNews(application, now) }))
+    .sort((a, b) => b.daysQuiet - a.daysQuiet);
 }
 
 /** Records a follow-up sent now, as a dated event that also earns the follow-up reward. */

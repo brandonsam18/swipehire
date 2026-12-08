@@ -42,12 +42,12 @@ export function bossFor(postingId, kind, company) {
 }
 
 /**
- * Which battle an application shows: its current stage's, or after an offer or
- * rejection the last one it reached, since that interview may still need marking.
+ * Which battle an application shows: its current stage's, or after an offer,
+ * rejection, or ghosting the last one it reached, since that interview may still need marking.
  */
 export function battleKind(application) {
   const kind = prepKind(application.stage);
-  if (kind || !["offer", "rejected"].includes(application.stage)) return kind;
+  if (kind || !["offer", "rejected", "ghosted"].includes(application.stage)) return kind;
   return ["interview", "assessment"].find((stage) => application.reached?.[stage]) ?? null;
 }
 

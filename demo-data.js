@@ -15,7 +15,7 @@ export const DEMO_USER = { uid: "you", displayName: "Alex" };
 // then busier and quieter weeks before it.
 const APPLICATIONS_BY_DAY = [
   [0, 1], [1, 2], [2, 1], [3, 3], [4, 1], [5, 1], [6, 2], [7, 1], [8, 4], [9, 1], [10, 1], [11, 2],
-  [14, 1], [15, 3], [18, 2], [22, 1], [23, 5], [29, 2], [34, 1], [35, 2], [41, 3], [52, 2],
+  [14, 1], [15, 3], [18, 2], [22, 1], [23, 5], [29, 2], [34, 1], [35, 2], [41, 3], [64, 2],
 ];
 const UNOPENED_CHESTS = 2;
 // Resume versions, newest first, by the first application (counting from the newest) sent with each.

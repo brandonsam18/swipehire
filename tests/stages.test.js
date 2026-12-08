@@ -54,5 +54,5 @@ test("the pipeline counts each application once, at its current stage", () => {
     withStage(applied, "assessment", NOW),
     withStage(withStage(applied, "interview", NOW), "rejected", NOW),
   );
-  assert.deepEqual(progress.stageCounts, { applied: 1, assessment: 1, interview: 0, offer: 0, rejected: 1 });
+  assert.deepEqual(progress.stageCounts, { applied: 1, assessment: 1, interview: 0, offer: 0, rejected: 1, ghosted: 0 });
 });

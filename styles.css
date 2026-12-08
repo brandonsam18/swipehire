@@ -2101,6 +2101,202 @@ kbd {
   margin-top: 12px;
 }
 
+/* Rejection cards */
+
+.cards-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.cards-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.cards-note {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.cards-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.card-flip {
+  position: relative;
+  width: min(250px, 100%);
+  margin: 0 auto;
+  transform-style: preserve-3d;
+  animation: card-flip 0.9s cubic-bezier(0.3, 0, 0.3, 1.3) 0.5s backwards;
+}
+
+@keyframes card-flip {
+  from {
+    transform: perspective(900px) rotateY(180deg);
+  }
+
+  to {
+    transform: perspective(900px) rotateY(0);
+  }
+}
+
+.reject-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(250px, 100%);
+  min-height: 300px;
+  margin: 0 auto;
+  padding: 18px 16px;
+  border: 3px solid var(--border-strong);
+  border-radius: 20px;
+  background: var(--surface-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-back {
+  position: absolute;
+  inset: 0;
+  background: var(--game-gradient);
+  font-size: 4rem;
+  transform: rotateY(180deg);
+}
+
+.reject-card p,
+.reject-card h3 {
+  margin: 0;
+}
+
+.reject-card-rarity {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.reject-card-icon {
+  font-size: 4.5rem;
+  line-height: 1.2;
+}
+
+.reject-card-name {
+  font-size: 1.15rem;
+}
+
+.reject-card-company {
+  margin-top: auto;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.rarity-rare {
+  border-color: var(--accent);
+}
+
+.rarity-legendary {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 16px var(--accent);
+}
+
+.cards-group-name {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.card-album,
+.cards-quiet-list,
+.cards-others {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-album {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 10px;
+}
+
+.card-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 112px;
+  padding: 10px 2px;
+  border: 2px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+}
+
+button.card-slot {
+  cursor: pointer;
+}
+
+.card-slot.rarity-rare,
+.card-slot.rarity-legendary {
+  border-color: var(--accent);
+}
+
+.card-slot.rarity-legendary {
+  background: var(--accent-soft);
+}
+
+.card-slot.missing {
+  border-style: dashed;
+  background: none;
+  color: var(--muted);
+}
+
+.card-slot-icon {
+  font-size: 2rem;
+  line-height: 1.3;
+}
+
+.card-slot-name {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.cards-others {
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.cards-quiet {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+
+.cards-quiet-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
 /* Quest map */
 
 .quest-map {
@@ -3616,7 +3812,8 @@ html:has(.recap-dialog[open]) {
   color: var(--gold);
 }
 
-.stage-select[data-stage="rejected"] {
+.stage-select[data-stage="rejected"],
+.stage-select[data-stage="ghosted"] {
   color: var(--muted);
 }
 

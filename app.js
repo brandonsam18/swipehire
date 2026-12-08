@@ -56,7 +56,7 @@ import { itemById } from "./items.js";
 import { createJobDetailsButton, openJobDetails, setUpJobDetails } from "./job-details-view.js";
 import { METRO_AREAS, STATE_NAMES, isRemoteUs, metroIdOf, stateCodeOf } from "./locations.js";
 import { guessCompanyDomain, logoUrl } from "./logos.js";
-import { followUpNudges, withFollowUp, withRemindersOff, withSnooze } from "./nudges.js";
+import { canGhost, followUpNudges, withFollowUp, withRemindersOff, withSnooze } from "./nudges.js";
 import { openOwnPosting, setUpOwnPostings } from "./own-postings-view.js";
 import { OWN_SOURCE, ownPosting, similarPostings } from "./own-postings.js";
 import { cachePostings, readCachedPostings } from "./postings-cache.js";
@@ -66,6 +66,7 @@ import { REMOTE, applicationsByPlace, placeName, placesIn } from "./quest-map.js
 import { clearFog, createQuestMap } from "./quest-map-view.js";
 import { openRecap, setUpRecap } from "./recap-view.js";
 import { buildRecap } from "./recap.js";
+import { closeCards, createAlbumCard, revealCard, setUpRejectionCards } from "./rejection-cards-view.js";
 import { openResume, openResumeVersions, refreshResume, setUpResume } from "./resume-view.js";
 import { matchPosting, resumeSkills, stateCodeFrom } from "./resume.js";
 import { currentVersion, versionStats } from "./resume-versions.js";
@@ -875,27 +876,56 @@ function renderCurrentStats() {
     resumes: versionStats(Object.values(appliedPostings), activity.resume),
     openVersions: openResumeVersions,
     questMap: createQuestMap(Object.values(appliedPostings), { openIn: openInPlace, explore: explorePlace, isLoaded: () => postingsLoaded }),
+    albumCard: createAlbumCard(),
   });
 }
 
 const locationFilterFor = (place) => (place === REMOTE ? "remote" : `state:${place}`);
 
-// Internships left to swipe in a place on the quest map, with and without the player's other filters.
-function openInPlace(place) {
-  const location = locationFilterFor(place);
+// Internships left to swipe with these filters, with and without the player's other ones.
+function countOpen(filters) {
   const isUnseen = unseenCheck();
   const count = (search) => oneCardPerRole(allPostings.filter((posting) => matchesFilters(posting, search) && isUnseen(posting))).length;
-  return { fitting: count({ ...currentSearch(), location }), all: count({ ...EMPTY_SEARCH, location }) };
+  return { fitting: count({ ...currentSearch(), ...filters }), all: count({ ...EMPTY_SEARCH, ...filters }) };
+}
+
+const openInPlace = (place) => countOpen({ location: locationFilterFor(place) });
+
+function openDiscover() {
+  alertDeck = null;
+  setViewMode("discover");
+  window.scrollTo({ top: 0 });
 }
 
 // Shows a place's internships in Discover.
 function explorePlace(place, { clearFilters }) {
   if (clearFilters) clearSearchAndFilters();
   locationSelect.value = locationFilterFor(place);
-  alertDeck = null;
-  setViewMode("discover");
-  window.scrollTo({ top: 0 });
+  openDiscover();
   showToast(`🗺️ Exploring ${placeName(place)}. Set Location to Anywhere to leave.`, "info");
+}
+
+/** Open internships like one that didn't work out: the same role if any are left, or else the same field. */
+function similarTo(application) {
+  const field = application.fieldId;
+  if (!field) return null;
+  const role = ROLES.find(({ id }) => application.roleIds?.includes(id))?.id;
+  for (const filters of [...(role ? [{ field, role }] : []), { field, role: "all" }]) {
+    const { fitting, all } = countOpen(filters);
+    if (all === 0) continue;
+    const open = () => {
+      if (fitting === 0) clearSearchAndFilters();
+      fieldSelect.value = field;
+      updateRoleSelect();
+      roleSelect.value = filters.role;
+      closeCards();
+      planDialog.close();
+      openDiscover();
+      showToast(`Showing similar internships${fitting === 0 ? ", with your other filters cleared" : ""}. Change them in Filters.`, "info");
+    };
+    return { count: fitting || all, open };
+  }
+  return null;
 }
 
 /** Saves where older applications were, while their postings are still listed. Returns whether any changed. */
@@ -1220,7 +1250,9 @@ function createFollowUpButtons({ postingId, application }) {
   offButton.title = "Don't remind me";
 
   const buttons = createElement("div", "nudge-buttons");
-  buttons.append(copyButton, doneButton, snoozeButton, offButton);
+  // After 60 days, calling it ghosted is how to stop the reminders.
+  const ghostButton = createNudgeButton("👻 Ghosted", `Mark ${company} as ghosted`, () => markGhosted(postingId));
+  buttons.append(copyButton, doneButton, snoozeButton, canGhost(application) ? ghostButton : offButton);
   return buttons;
 }
 
@@ -1386,7 +1418,8 @@ function createStageSelect(posting, application) {
   const label = createElement("label", "stage-picker");
   label.append(createElement("span", "visually-hidden", `Stage of your application to ${posting.company_name}`));
   const select = createElement("select", "stage-select");
-  for (const stage of STAGES) select.append(new Option(`${stage.icon} ${stage.name}`, stage.id));
+  const stages = STAGES.filter((stage) => stage.id !== "ghosted" || currentStage(application) === "ghosted" || canGhost(application));
+  for (const stage of stages) select.append(new Option(`${stage.icon} ${stage.name}`, stage.id));
   select.value = currentStage(application);
   select.dataset.stage = select.value;
   select.addEventListener("change", () => changeStage(posting, select.value));
@@ -1410,23 +1443,30 @@ function changeStage(posting, stageId) {
   appliedPostings[posting.id] = after;
   const stage = stageById(stageId);
   const newlyReached = !before.reached?.[stageId] && after.reached[stageId];
-  if (stageId === "rejected" && newlyReached) {
-    showToast(`${stage.icon} Rejected by ${posting.company_name}. Every no gets you closer to a yes.  +${stage.xp} XP`, "info");
-  } else if (newlyReached) {
+  const isOver = ["rejected", "ghosted"].includes(stageId) && newlyReached;
+  if (newlyReached && !isOver) {
     showToast(`${stage.icon} ${stage.name} with ${posting.company_name}!  +${stage.xp} XP · +${stage.coins} 🪙`, "trophy");
     if (stageId === "offer") {
       burstConfetti();
       playCelebration(activity.wallet.celebration);
     }
-  } else {
+  } else if (!isOver) {
     showToast(`Moved ${posting.company_name} to ${stage.name}`, "info");
   }
   afterActivityChange();
+  if (isOver) {
+    revealCard(posting.id, stageId === "rejected" ? `Every no gets you closer to a yes. +${stage.xp} XP` : "Their loss. If they ever reply, just change the stage.");
+  }
   // Last, so trophies and quests finished by the move don't push it off the screen.
   if (newlyReached && prepKind(stageId)) {
     const boss = bossFor(posting.id, stageId, posting.company_name);
     showToast(`${boss.icon} ${boss.name} appears! Prep to weaken it.`, "trophy");
   }
+}
+
+// Also works after the posting has left the data.
+function markGhosted(postingId) {
+  changeStage({ id: postingId, ...postingFor(postingId, appliedPostings[postingId]) }, "ghosted");
 }
 
 // The Applied tab's strip of stages with counts; tapping one shows only those applications.
@@ -1440,7 +1480,7 @@ function renderPipeline() {
   const countAt = (stageId) => applications.filter((application) => currentStage(application) === stageId).length;
   const chips = [
     { id: "all", label: `All ${applications.length}` },
-    ...STAGES.map((stage) => ({ id: stage.id, label: `${stage.icon} ${stage.shortName} ${countAt(stage.id)}` })),
+    ...STAGES.filter((stage) => stage.id !== "ghosted" || stageFilter === "ghosted" || countAt("ghosted") > 0).map((stage) => ({ id: stage.id, label: `${stage.icon} ${stage.shortName} ${countAt(stage.id)}` })),
   ];
   pipeline.replaceChildren(
     ...chips.map((chip) => {
@@ -2045,6 +2085,12 @@ document.getElementById("tour-button").addEventListener("click", () =>
 setUpTips({ readySteps: tipsReadyNow, shown: (id) => rememberHelp({ seenTipIds: [id] }) });
 document.getElementById("answers-button").addEventListener("click", () => openAnswers());
 setUpAnswers();
+setUpRejectionCards({
+  applied: () => appliedPostings,
+  companyFor: (postingId, application) => postingFor(postingId, application).company_name,
+  similarTo,
+  markGhosted,
+});
 setUpDuels({
   finished: () => {
     updateGame({ celebrate: true });
