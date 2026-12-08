@@ -120,6 +120,16 @@ export function raceRecord(records = [], friendId = null) {
   return { won: count("won"), lost: count("lost"), tie: count("tie") };
 }
 
+/** Friend requests this player hasn't answered. One from someone already a friend needs no answer. */
+export function requestsToAnswer(received, friendIds) {
+  return received.filter((request) => request.status === "pending" && !friendIds.includes(request.from));
+}
+
+/** Race invites this player hasn't answered. */
+export function racesToAnswer(challenges, uid) {
+  return challenges.filter((challenge) => challenge.status === "pending" && challenge.to === uid);
+}
+
 /**
  * The Friends tab's sections, top to bottom. Anything waiting for an answer
  * comes first, then the leaderboard. Before the first friend, adding one leads

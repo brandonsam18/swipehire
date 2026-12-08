@@ -26,7 +26,9 @@ import {
   friendsSections,
   normalizeFriendCode,
   raceRecord,
+  racesToAnswer,
   rankLeaderboard,
+  requestsToAnswer,
   sharedTrophies,
   suggestedNickname,
 } from "./friends.js";
@@ -63,6 +65,7 @@ const ACTIVITY_PREVIEW = 3;
 const PUBLISH_DELAY_MS = 3000;
 
 const content = document.getElementById("friends-content");
+const friendsDot = document.getElementById("friends-dot");
 const profileDialog = document.getElementById("friend-profile-dialog");
 const profileContent = document.getElementById("friend-profile-content");
 
@@ -89,6 +92,8 @@ let status = "idle"; // "idle", "loading", "ready", or "error"
 let errorMessage = "";
 let publishTimer = null;
 let lastRefresh = Promise.resolve();
+// Goes up when a load starts and ends, so a check for the dot can tell it's out of date.
+let loadSteps = 0;
 
 function createElement(tag, className, text) {
   const element = document.createElement(tag);
@@ -125,6 +130,7 @@ function friendlyError(error) {
  */
 async function loadFriends() {
   if (!user) return;
+  loadSteps++;
   status = "loading";
   render();
   try {
@@ -132,6 +138,7 @@ async function loadFriends() {
     cardLoaded = true;
     if (!myCard) {
       status = "ready";
+      friendsDot.hidden = true;
       render();
       return;
     }
@@ -148,16 +155,48 @@ async function loadFriends() {
       await saveMyCard(user.uid, myCard);
     }
     friendCards = cards.filter((friend) => friends.includes(friend.id));
-    incoming = received.filter((request) => request.status === "pending" && !friends.includes(request.from));
+    incoming = requestsToAnswer(received, friends);
     pendingSent = sent.filter((request) => request.status === "pending");
     await syncChallenges();
+    friendsDot.hidden = incoming.length + raceInvites().length === 0;
     await loadCheers();
     status = "ready";
   } catch (error) {
     status = "error";
     errorMessage = friendlyError(error);
   }
+  loadSteps++;
   render();
+}
+
+/** Loads the player's score card if it hasn't been yet, unless someone else logs in meanwhile. */
+async function ensureMyCard() {
+  if (cardLoaded) return;
+  const { uid } = user;
+  const loaded = await loadMyCard(uid);
+  if (cardLoaded || user?.uid !== uid) return;
+  myCard = loaded;
+  cardLoaded = true;
+}
+
+/**
+ * Puts a dot on the Friends tab if a request or race invite is waiting. Run when
+ * SwipeHire opens or is come back to. It doesn't redraw the tab, so a friend's
+ * code being typed there isn't lost.
+ */
+export async function checkFriendsDot() {
+  if (!user) return;
+  const { uid } = user;
+  const stepsBefore = loadSteps;
+  try {
+    await ensureMyCard();
+    if (!myCard) return;
+    const [received, races] = await Promise.all([incomingRequests(uid), myChallenges(uid)]);
+    if (user?.uid !== uid || loadSteps !== stepsBefore) return;
+    friendsDot.hidden = requestsToAnswer(received, myCard.friends).length + racesToAnswer(races, uid).length === 0;
+  } catch {
+    // Probably offline. Checked again the next time they come back.
+  }
 }
 
 /** Loads the tab again, after any load already going: two at once would both try to finish the same friendship. */
@@ -510,7 +549,7 @@ function showAddFriends() {
 
 /** Race invites waiting for this player's answer. */
 function raceInvites() {
-  return challenges.filter((challenge) => challenge.status === "pending" && challenge.to === user.uid);
+  return racesToAnswer(challenges, user.uid);
 }
 
 /**
@@ -834,7 +873,8 @@ function render() {
     renderSignedOut();
     return;
   }
-  if (status === "loading" && !cardLoaded) {
+  // Also before the nickname form, which would lose what was typed when loading finishes.
+  if (status === "loading" && !myCard) {
     content.replaceChildren(createElement("p", "stats-card-subtitle", "Loading your friends…"));
     return;
   }
@@ -875,6 +915,8 @@ export function setFriendsUser(nextUser) {
   cheersReceived = [];
   cheersGiven = new Set();
   status = "idle";
+  friendsDot.hidden = true;
+  checkFriendsDot();
   clearTimeout(publishTimer);
 }
 
@@ -888,10 +930,7 @@ export function publishScores() {
   clearTimeout(publishTimer);
   publishTimer = setTimeout(async () => {
     try {
-      if (!cardLoaded) {
-        myCard = await loadMyCard(user.uid);
-        cardLoaded = true;
-      }
+      await ensureMyCard();
       if (!myCard) return;
       const scores = app.currentScores();
       const moments = nextMoments({ saved: myCard.moments, previousLevel: myCard.level, level: scores.level, streakDays: app.streakDays() });

@@ -161,3 +161,14 @@ test("no tab scrolls sideways", async ({ player }) => {
     await player.expectNoSidewaysScroll();
   }
 });
+
+test("the Friends tab has a dot until the waiting request is accepted", async ({ player, page }) => {
+  // The demo, where a sample player has sent a friend request.
+  await page.goto("/?demo");
+  await player.ready();
+  const dot = page.locator("#friends-dot");
+  await expect(dot).toBeVisible();
+  await player.openTab("Friends");
+  await player.press("Accept");
+  await expect(dot).toBeHidden();
+});

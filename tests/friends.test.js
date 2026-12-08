@@ -9,7 +9,9 @@ import {
   normalizeFriendCode,
   playerScores,
   raceRecord,
+  racesToAnswer,
   rankLeaderboard,
+  requestsToAnswer,
   scoreCard,
   sharedTrophies,
   suggestedNickname,
@@ -126,4 +128,22 @@ test("the Friends tab leads with the leaderboard, unless something needs an answ
   assert.equal(friendsSections({ friends: 0, toAnswer: 0, races: 0 })[0], "addFriends");
   assert.deepEqual(friendsSections({ friends: 0, toAnswer: 1, races: 0 }).slice(0, 2), ["needsAnswer", "addFriends"]);
   assert.deepEqual(friendsSections({ friends: 0, toAnswer: 0, races: 1 }), ["addFriends", "leaderboard", "challenges"]);
+});
+
+test("only unanswered requests from people who aren't friends yet need an answer", () => {
+  const received = [
+    { from: "new", status: "pending" },
+    { from: "accepted", status: "accepted" },
+    { from: "friend", status: "pending" },
+  ];
+  assert.deepEqual(requestsToAnswer(received, ["friend"]).map((request) => request.from), ["new"]);
+});
+
+test("only race invites sent to this player need an answer", () => {
+  const challenges = [
+    { id: "invite", from: "friend", to: "me", status: "pending" },
+    { id: "sent", from: "me", to: "friend", status: "pending" },
+    { id: "racing", from: "friend", to: "me", status: "active" },
+  ];
+  assert.deepEqual(racesToAnswer(challenges, "me").map((challenge) => challenge.id), ["invite"]);
 });

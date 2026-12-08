@@ -36,7 +36,7 @@ import { createCalendarMenu, openDetails, setUpDetails, toggleBoss } from "./det
 import { saveFile } from "./download.js";
 import { buildCsv, exportFileName, exportRows } from "./export.js";
 import { FIELDS, fieldById, fieldIdOf } from "./fields.js";
-import { answerInvite, lookUpInvite, publishScores, setFriendsUser, setUpFriends, showFriends } from "./friends-view.js";
+import { answerInvite, checkFriendsDot, lookUpInvite, publishScores, setFriendsUser, setUpFriends, showFriends } from "./friends-view.js";
 import { playerScores } from "./friends.js";
 import {
   ACHIEVEMENTS,
@@ -2326,7 +2326,10 @@ document.addEventListener("visibilitychange", () => {
   // Kept here too, since phones can stop a page before the save goes through.
   if (document.visibilityState === "hidden") keepUnsavedProgress();
   // Coming back on a new day brings a new plan.
-  else refreshPlan();
+  else {
+    refreshPlan();
+    checkFriendsDot();
+  }
   flushCloudSave();
 });
 window.addEventListener("pagehide", keepUnsavedProgress);

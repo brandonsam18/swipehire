@@ -1014,6 +1014,7 @@ h2,
 }
 
 .mode-tab {
+  position: relative;
   min-height: 40px;
   padding: 0 22px;
   border: 0;
@@ -2138,6 +2139,11 @@ kbd {
   height: 9px;
   border-radius: 50%;
   background: var(--accent);
+}
+
+/* The open tab is already the accent color, so its dot matches its text instead. */
+.mode-tab[aria-selected="true"] .news-dot {
+  background: currentColor;
 }
 
 #stats-toolbar {
