@@ -200,6 +200,7 @@ export function buildDemo(now = new Date()) {
       savedPostings: saved,
       wallet,
       contacts: Object.fromEntries(CONTACTS.map(([name, company, how], index) => [`demo-contact-${index}`, { name, company, how, addedAt: now.toISOString() }])),
+      learning: { docker: { startedAt: daysBefore(now, 3).toISOString() } },
       dailyPlan: { day: "", items: [], checked: [], doneDays },
       resume: {
         text: "Python, Java, JavaScript, SQL, machine learning, data analysis, Git",

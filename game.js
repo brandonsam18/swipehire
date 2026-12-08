@@ -5,6 +5,7 @@ import { battleRewards } from "./bosses.js";
 import { DUEL_REWARD } from "./duels.js";
 import { PREP_REWARD, completedPrepCount } from "./prep.js";
 import { REGIONS, clearedRegions } from "./quest-map.js";
+import { SKILL_REWARD } from "./skill-gaps.js";
 import { WEEKLY_REWARD, weeklyProgress } from "./weekly.js";
 
 const XP_PER_APPLICATION = 100;
@@ -217,8 +218,9 @@ function levelFor(xp) {
  * @param challengeWins friend challenges won (kept in the wallet)
  * @param plansDone days that everything on Today's plan got done
  * @param duelDays days that a practice duel was finished
+ * @param skillDays days that a skill quest was finished
  */
-export function computeProgress(applications, savedDates, { now = new Date(), frozenDays = [], challengeWins = 0, plansDone = 0, duelDays = 0 } = {}) {
+export function computeProgress(applications, savedDates, { now = new Date(), frozenDays = [], challengeWins = 0, plansDone = 0, duelDays = 0, skillDays = 0 } = {}) {
   const days = groupByDay(applications, savedDates);
   const todayKey = dayKey(now);
   const appliedDays = new Set([...days].filter(([, day]) => day.applications.length > 0).map(([key]) => key));
@@ -273,6 +275,7 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     prepDone * PREP_REWARD.xp +
     plansDone * PLAN_REWARD.xp +
     duelDays * DUEL_REWARD.xp +
+    skillDays * SKILL_REWARD.xp +
     battles.xp +
     stats.applicationCount * XP_PER_APPLICATION +
     stats.freshCount * XP_FRESH_BONUS +
@@ -296,6 +299,7 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     prepCoins: prepDone * PREP_REWARD.coins,
     planCoins: plansDone * PLAN_REWARD.coins,
     duelCoins: duelDays * DUEL_REWARD.coins,
+    skillCoins: skillDays * SKILL_REWARD.coins,
     battleCoins: battles.coins,
     flawlessWins: battles.chests,
     weekly,

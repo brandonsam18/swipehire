@@ -75,6 +75,8 @@ import { ROLES, roleIdsOf } from "./roles.js";
 import { SCHOOL_YEARS, excludedForYear, isUnderclassPick, yearInfo } from "./school-year.js";
 import { openShop, renderShop, setUpShop } from "./shop-view.js";
 import { COINS, STREAK_FREEZE, applicationCoins, daysToFreeze, titleName, walletState } from "./shop.js";
+import { skillDays, skillGaps } from "./skill-gaps.js";
+import { createSkillsCard, setUpSkillGaps } from "./skill-gaps-view.js";
 import { renderStats } from "./stats-view.js";
 import { computeStats } from "./stats.js";
 import { applyPalette, setUpThemeToggle } from "./theme.js";
@@ -100,6 +102,7 @@ const SIMPLIFY_LISTINGS_URL =
 const OPEN_POSTINGS_URL = "https://raw.githubusercontent.com/brandonsam18/swipehire/main/data/postings-open.json";
 const CLOSED_POSTINGS_URL = "https://raw.githubusercontent.com/brandonsam18/swipehire/main/data/postings-closed.json";
 // Internships in every other field too, fetched from Adzuna daily by a GitHub Action (see scripts/fetch-adzuna.mjs).
+const JOB_SKILLS_URL = "https://raw.githubusercontent.com/brandonsam18/swipehire/main/data/job-skills.json";
 const ADZUNA_LISTINGS_URL = "https://raw.githubusercontent.com/brandonsam18/swipehire/main/data/adzuna-internships.json";
 const STORAGE_KEYS = {
   viewMode: "viewMode",
@@ -782,6 +785,7 @@ function computeCurrentProgress() {
     challengeWins: challengeWins(activity.wallet.challenges),
     plansDone: activity.plan.doneDays.length,
     duelDays: activity.duels.days.length,
+    skillDays: skillDays(activity.learning),
   });
 }
 
@@ -876,6 +880,7 @@ function renderCurrentStats() {
     resumes: versionStats(Object.values(appliedPostings), activity.resume),
     openVersions: openResumeVersions,
     questMap: createQuestMap(Object.values(appliedPostings), { openIn: openInPlace, explore: explorePlace, isLoaded: () => postingsLoaded }),
+    skillsCard: createSkillsCard(),
     albumCard: createAlbumCard(),
   });
 }
@@ -945,6 +950,29 @@ function updatePlaces() {
   if (!progress || !rememberPlaces()) return;
   updateGame({ celebrate: false });
   if (viewMode === "stats") renderCurrentStats();
+}
+
+// ---------- Skill gaps (see skill-gaps.js) ----------
+
+const jobFor = (posting) => ({ id: posting.id, roleKey: posting.roleKey, kinds: postingFacts(posting).roleIds });
+
+// Applications whose posting has left the data still say what kinds of job the player wants.
+function ownJobs() {
+  const ids = [...new Set([...Object.keys(appliedPostings), ...Object.keys(savedPostings)])];
+  return ids.flatMap((id) => {
+    const posting = postingsById.get(id);
+    if (posting) return [jobFor(posting)];
+    return appliedPostings[id]?.roleIds ? [{ id, roleKey: id, kinds: appliedPostings[id].roleIds }] : [];
+  });
+}
+
+function kindName(kind) {
+  return kind.startsWith("field:") ? fieldById(kind.slice("field:".length)).name : ROLES.find((role) => role.id === kind).name;
+}
+
+function findSkillGaps(skillsByJob) {
+  const found = skillGaps({ ownJobs: ownJobs(), openJobs: allPostings.filter((posting) => skillsByJob[posting.id]).map(jobFor), skillsByJob, resume: activity.resume, learning: activity.learning });
+  return { ...found, kindNames: found.kinds.map(kindName) };
 }
 
 function playRecap() {
@@ -2085,6 +2113,23 @@ document.getElementById("tour-button").addEventListener("click", () =>
 setUpTips({ readySteps: tipsReadyNow, shown: (id) => rememberHelp({ seenTipIds: [id] }) });
 document.getElementById("answers-button").addEventListener("click", () => openAnswers());
 setUpAnswers();
+setUpSkillGaps({
+  loadSkills: async () => (await fetchListings(JOB_SKILLS_URL)).skills,
+  isReady: () => postingsLoaded,
+  hasJobs: () => ownJobs().length > 0,
+  findGaps: findSkillGaps,
+  postingFor: (postingId) => postingsById.get(postingId),
+  openResume,
+  redraw: () => {
+    if (viewMode === "stats") renderCurrentStats();
+  },
+  changed: () => {
+    refreshResume();
+    clearMatches();
+    afterActivityChange();
+  },
+  showToast,
+});
 setUpRejectionCards({
   applied: () => appliedPostings,
   companyFor: (postingId, application) => postingFor(postingId, application).company_name,

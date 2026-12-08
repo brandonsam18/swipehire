@@ -30,11 +30,16 @@ jobs:
           node-version: 22
       - name: Build trimmed posting files
         run: node scripts/build-postings.mjs
+      - name: Note the skills each job asks for
+        run: node scripts/build-skills.mjs
+        # Job boards being down shouldn't hold back new postings.
+        continue-on-error: true
+        timeout-minutes: 10
       - name: Save the new files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/postings-open.json data/postings-closed.json
+          git add data
           if git diff --cached --quiet; then
             echo "No changes."
           else

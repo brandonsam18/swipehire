@@ -24,13 +24,14 @@ const GUEST_STORAGE_KEYS = {
   alerts: "jobAlerts",
   plan: "dailyPlan",
   contacts: "contacts",
+  learning: "learning",
   duels: "duels",
 };
 // Waits for a pause in swiping so a burst of swipes becomes one save.
 const CLOUD_SAVE_DELAY_MS = 800;
 const UNSAVED_KEY = "unsavedProgress";
 // Parts that map an id to one thing each.
-const ID_STORES = ["applied", "saved", "passed", "own", "contacts"];
+const ID_STORES = ["applied", "saved", "passed", "own", "contacts", "learning"];
 
 function emptySeen() {
   return { level: 1, seenAchievementIds: [] };
@@ -48,6 +49,8 @@ export const activity = {
   own: {},
   // People the player knows at companies (see contacts.js).
   contacts: {},
+  // Skill quests, by skill id (see skill-gaps.js).
+  learning: {},
   seen: emptySeen(),
   wallet: emptyWallet(),
   answers: emptyAnswers(),
