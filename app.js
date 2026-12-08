@@ -25,6 +25,8 @@ import { setTextWithCoins } from "./coin-icon.js";
 import { renderPlan, setUpPlan } from "./daily-plan-view.js";
 import { planRows, updatedPlan, withDateChecked } from "./daily-plan.js";
 import { renderDeck, swipeTopCard } from "./deck.js";
+import { DEMO_USER, SAMPLE_SOURCE } from "./demo-data.js";
+import { demo, isDemo } from "./demo-mode.js";
 import { setUpFeedback, showOwnerTools } from "./feedback-view.js";
 import { createCalendarMenu, openDetails, setUpDetails, toggleBoss } from "./details-view.js";
 import { saveFile } from "./download.js";
@@ -237,6 +239,11 @@ function isOwn(posting) {
   return posting.source === OWN_SOURCE;
 }
 
+/** Whether this is one of the demo's made-up postings (see demo-data.js). */
+function isSample(posting) {
+  return posting.source === SAMPLE_SOURCE;
+}
+
 function avatarColor(companyName) {
   let hash = 0;
   for (const character of companyName) {
@@ -306,6 +313,8 @@ function createAvatar(posting) {
   avatar.setAttribute("aria-hidden", "true");
   avatar.append(createElement("span", "avatar-letter", posting.company_name.trim().charAt(0).toUpperCase()));
 
+  // A made-up company has no logo, and guessing could show a real company's.
+  if (isSample(posting)) return avatar;
   const domain = guessCompanyDomain(posting.company_name, posting.url);
   if (!domain) return avatar;
   // The logo stays invisible in the badge until it loads, so a missing logo never shows as a broken image.
@@ -385,11 +394,15 @@ function createApplyLink(posting, className) {
     `Apply to ${posting.title} at ${posting.company_name} (opens in a new tab and tracks it as applied)`,
   );
   // Opening the application tracks it automatically, so nobody has to come back and press "Mark applied".
-  applyLink.addEventListener("click", () => {
-    if (posting.id in appliedPostings) return;
-    markApplied(posting);
-    askAfterApplying(posting.id, appliedPostings[posting.id].at);
-    afterActivityChange();
+  applyLink.addEventListener("click", (event) => {
+    if (isSample(posting)) event.preventDefault();
+    if (!(posting.id in appliedPostings)) {
+      markApplied(posting);
+      if (!isSample(posting)) askAfterApplying(posting.id, appliedPostings[posting.id].at);
+      afterActivityChange();
+    }
+    // Shown last, so other messages don't push it off the screen.
+    if (isSample(posting)) showToast(`👀 ${posting.company_name} is made up for the demo, so there's no job site to open.`, "info");
   });
   return applyLink;
 }
@@ -1564,7 +1577,7 @@ function enrichPosting(posting) {
   posting.stateCodes = new Set(posting.locations.map(stateCodeOf).filter(Boolean));
   posting.metroIds = new Set(posting.locations.map(metroIdOf).filter(Boolean));
   posting.isRemoteUs = posting.locations.some(isRemoteUs);
-  if (!isOwn(posting)) posting.fieldId = fieldIdOf(posting);
+  if (!isOwn(posting) && !isSample(posting)) posting.fieldId = fieldIdOf(posting);
   // The role list describes computing jobs, so only SimplifyJobs postings and the player's own computing ones get roles.
   const hasRoles = isOwn(posting) ? posting.fieldId === "computing" : posting.source !== "adzuna";
   posting.roleIds = new Set(hasRoles ? roleIdsOf(posting) : []);
@@ -1595,7 +1608,7 @@ function refillFilterOptions() {
 
 // Puts a set of open postings in the deck and lists.
 function useOpenPostings(openPostings) {
-  allPostings = openPostings.map(enrichPosting).filter((posting) => posting.active).sort((a, b) => b.date_posted - a.date_posted);
+  allPostings = [...openPostings, ...(demo?.postings ?? [])].map(enrichPosting).filter((posting) => posting.active).sort((a, b) => b.date_posted - a.date_posted);
   openRoles = groupByRole(allPostings);
   postingsById = new Map([...closedPostings, ...allPostings].map((posting) => [posting.id, posting]));
   clearMatches();
@@ -1760,7 +1773,7 @@ async function handleUserChanged(user) {
   if (userKnown) clearApplyChecks();
   refreshOwnPostings();
   progress = null;
-  setFriendsUser(currentUser);
+  setFriendsUser(isDemo ? DEMO_USER : currentUser);
   updateGame({ celebrate: false });
   refreshAnswers();
   showSavedSchoolYear();
@@ -1963,7 +1976,10 @@ showMoreButton.addEventListener("click", () => {
 });
 document.getElementById("trophies-button").addEventListener("click", () => trophyDialog.showModal());
 document.getElementById("shop-button").addEventListener("click", () => openShop());
-document.getElementById("tour-button").addEventListener("click", () => runTour(TOUR_STEPS));
+document.getElementById("tour-button").addEventListener("click", () =>
+  // Feedback needs the real database, so the demo leaves it out.
+  runTour(isDemo ? TOUR_STEPS.filter((step) => step.id !== "feedback") : TOUR_STEPS),
+);
 setUpTips({ readySteps: tipsReadyNow, shown: (id) => rememberHelp({ seenTipIds: [id] }) });
 document.getElementById("answers-button").addEventListener("click", () => openAnswers());
 setUpAnswers();
@@ -2043,6 +2059,7 @@ yearSelect.addEventListener("change", () => {
 setUpRecap();
 setUpFeedback({ context: () => ({ view: viewMode, level: progress?.level ?? 1 }), currentUid: () => currentUser?.uid });
 document.getElementById("feedback-row").hidden = !accountsAvailable;
+document.getElementById("demo-bar").hidden = !isDemo;
 document.getElementById("recap-button").addEventListener("click", playRecap);
 for (const id of ["export-stats-button", "export-browse-button"]) {
   document.getElementById(id).addEventListener("click", downloadSpreadsheet);

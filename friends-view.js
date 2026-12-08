@@ -13,6 +13,8 @@ import {
   resultMessage,
   sideOf,
 } from "./challenges.js";
+import * as demoFriends from "./demo-friends.js";
+import { isDemo } from "./demo-mode.js";
 import {
   LEADERBOARD_SORTS,
   MAX_FRIENDS,
@@ -27,7 +29,11 @@ import {
   sharedTrophies,
   suggestedNickname,
 } from "./friends.js";
-import {
+import * as realFriends from "./friends-api.js";
+import { activityFeed, momentIcon, momentText, nextMoments, yourMoment } from "./moments.js";
+import { weekEnd, weekKey } from "./weekly.js";
+
+const {
   acceptChallenge,
   acceptRequest,
   claimFriendCode,
@@ -47,9 +53,7 @@ import {
   sendCheer,
   sendFriendRequest,
   updateMyChallengeSide,
-} from "./friends-api.js";
-import { activityFeed, momentIcon, momentText, nextMoments, yourMoment } from "./moments.js";
-import { weekEnd, weekKey } from "./weekly.js";
+} = isDemo ? demoFriends : realFriends;
 
 const ACTIVITY_PREVIEW = 3;
 

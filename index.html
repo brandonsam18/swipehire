@@ -9,6 +9,34 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#3d8d7a" />
     <script>
+      // Demo mode (?demo): before anything else runs, swaps the browser's storage for an
+      // empty one that only lasts until this page closes, so real progress can't be touched.
+      (() => {
+        if (!new URLSearchParams(location.search).has("demo")) return;
+        const temporaryStorage = () => {
+          const values = new Map();
+          return {
+            getItem: (key) => values.get(key) ?? null,
+            setItem: (key, value) => void values.set(key, String(value)),
+            removeItem: (key) => void values.delete(key),
+          };
+        };
+        try {
+          const theme = localStorage.getItem("theme");
+          for (const name of ["localStorage", "sessionStorage"]) {
+            const storage = temporaryStorage();
+            Object.defineProperty(window, name, { value: storage });
+            if (window[name] !== storage) throw new Error("Storage can't be swapped");
+          }
+          if (theme) localStorage.setItem("theme", theme);
+          window.swipeHireDemo = true;
+        } catch {
+          // Without its own storage the demo isn't safe, so open SwipeHire normally.
+          location.replace("./");
+        }
+      })();
+    </script>
+    <script>
       // Sets the theme before the page draws, so it never flashes the wrong colors.
       (() => {
         let theme = null;
@@ -103,8 +131,11 @@
             </button>
           </div>
           <p id="accounts-unavailable" class="guest-note" hidden>Accounts are coming soon. For now, progress is saved in this browser.</p>
-          <button id="guest-button" class="link-button guest-button" type="button">Continue as guest →</button>
-          <p class="guest-note">Guest progress is saved only in this browser.</p>
+          <div class="guest-row">
+            <a class="link-button" href="?demo">👀 Try the demo</a>
+            <button id="guest-button" class="link-button" type="button">Continue as guest →</button>
+          </div>
+          <p class="guest-note">Guest progress is saved only in this browser. The demo saves nothing.</p>
         </section>
       </div>
     </div>
@@ -126,6 +157,10 @@
           <span class="chip chip-streak" title="Day streak"><span aria-hidden="true">🔥</span> <span id="topbar-streak">0</span></span>
           <button id="level-button" class="chip chip-level" type="button" title="See your level and quests">LV <span id="topbar-level">1</span></button>
         </div>
+      </div>
+      <div id="demo-bar" class="apply-check" hidden>
+        <p class="apply-check-question">👀 Demo: nothing is saved</p>
+        <a class="button applied-button" href="./">Exit</a>
       </div>
       <div id="refresh-bar" class="apply-check" role="alert" hidden>
         <p class="apply-check-question">SwipeHire was updated. Refresh to keep your account up to date.</p>
@@ -623,6 +658,7 @@
       <p id="account-email" class="account-email"></p>
       <p id="sync-status" class="sync-status" aria-live="polite"></p>
       <button id="feedback-read-button" class="button button-secondary feedback-read-button" type="button" hidden>💬 Read feedback</button>
+      <a class="button button-secondary account-demo-link" href="?demo">👀 Open the demo</a>
       <button id="log-out-button" class="button button-secondary" type="button">Log out</button>
     </dialog>
 

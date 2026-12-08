@@ -1,11 +1,12 @@
 // Accounts and cloud saves, using Firebase Authentication and Cloud Firestore.
 // Firebase is only downloaded when firebase-config.js has a project config;
 // without one the app runs in guest mode, saving progress in the browser.
+import { isDemo } from "./demo-mode.js";
 import { FIREBASE_CONFIG } from "./firebase-config.js";
 
 const FIREBASE_URL = "https://www.gstatic.com/firebasejs/13.2.0";
 
-export const accountsAvailable = Boolean(FIREBASE_CONFIG);
+export const accountsAvailable = Boolean(FIREBASE_CONFIG) && !isDemo;
 
 let firebase = null;
 
@@ -17,6 +18,7 @@ const useEmulators = LOCAL_HOSTS.has(location.hostname) && new URLSearchParams(l
 
 async function loadFirebase() {
   if (firebase) return firebase;
+  if (isDemo) throw new Error("Accounts are off in the demo");
   const [appModule, authModule, firestoreModule] = await Promise.all([
     import(`${FIREBASE_URL}/firebase-app.js`),
     import(`${FIREBASE_URL}/firebase-auth.js`),

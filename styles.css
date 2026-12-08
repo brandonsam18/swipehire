@@ -4112,9 +4112,23 @@ body.splash-open {
   background: var(--border);
 }
 
-.guest-button {
-  display: block;
-  margin: 16px auto 0;
+/* On short screens, the welcome screen drops the big logo so the demo and guest links fit. */
+@media (max-height: 760px) {
+  .splash-inner:has(#welcome:not([hidden])) .splash-logo {
+    display: none;
+  }
+}
+
+.guest-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+  margin-top: 16px;
+}
+
+.account-demo-link {
+  margin: 0 8px 8px 0;
 }
 
 .guest-note {
