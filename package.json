@@ -7,6 +7,10 @@
     "test": "node --test",
     "fetch-adzuna": "node scripts/fetch-adzuna.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-swipehire \"node --test rules-tests/firestore-rules.check.mjs\"",
-    "emulators": "firebase emulators:start --only auth,firestore --project internship-quest-196e1"
+    "emulators": "firebase emulators:start --only auth,firestore --project internship-quest-196e1",
+    "check:app": "playwright test --reporter=list"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
   }
 }

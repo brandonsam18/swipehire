@@ -1,0 +1,140 @@
+import { POSTINGS, THEME, expect, test } from "./player.js";
+
+const [first, accounting] = POSTINGS;
+
+test("a new player can continue as a guest and see a card", async ({ player, page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Continue as guest" }).click();
+  await page.getByRole("button", { name: "Skip tour" }).click();
+  await expect(player.deckCard).toBeVisible();
+});
+
+test("when internships can't load, it says so, and Try again works", async ({ player, page }) => {
+  player.online = false;
+  await page.goto("/");
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't load internships" })).toBeVisible();
+  player.online = true;
+  await player.press("Try again");
+  await expect(page.getByRole("button", { name: "Continue as guest" })).toBeVisible();
+});
+
+test("applying earns XP and coins, and is still there after a reload", async ({ player, page }) => {
+  await player.start();
+  const xpBefore = await player.xpText();
+  await player.press("Mark applied");
+  await expect(page.locator("#xp-text")).not.toHaveText(xpBefore);
+  expect(await player.coins(), "coins after applying").toBeGreaterThan(0);
+  const coinsAfter = await player.coins();
+
+  await player.reload();
+  expect(await player.coins(), "coins after a reload").toBe(coinsAfter);
+  await player.openTab("Browse");
+  await page.getByRole("tab", { name: /Applied/ }).click();
+  await expect(page.locator("#posting-list")).toContainText(first.company_name);
+});
+
+test("Undo brings the card back and takes back the XP and coins", async ({ player, page }) => {
+  await player.start();
+  const [xpBefore, coinsBefore] = [await player.xpText(), await player.coins()];
+  await player.press("Mark applied");
+  await expect(page.locator("#xp-text")).not.toHaveText(xpBefore);
+  await player.press("Undo last swipe");
+  await expect(player.deckCard, "the card is back in the deck").toBeVisible();
+  await expect(page.locator("#xp-text"), "XP after Undo").toHaveText(xpBefore);
+  expect(await player.coins(), "coins after Undo").toBe(coinsBefore);
+});
+
+test("dragging a card to the right saves it", async ({ player, page }) => {
+  await player.start();
+  await player.deckCard.scrollIntoViewIfNeeded();
+  const card = await player.deckCard.boundingBox();
+  // The company's name, so the drag doesn't start on a button.
+  const [x, y] = [card.x + card.width / 2, card.y + 20];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 250, y, { steps: 8 });
+  await page.mouse.up();
+  await expect(player.deckCard).toHaveCount(0);
+  await player.openTab("Browse");
+  await page.getByRole("tab", { name: /Saved/ }).click();
+  await expect(page.locator("#posting-list")).toContainText(first.company_name);
+});
+
+test("a message on top of the tabs doesn't block a tap, and goes away by itself", async ({ player, page }) => {
+  await player.start();
+  await player.press("Save for later");
+  const message = page.locator(".toast").first();
+  const tab = page.getByRole("tab", { name: "Browse" });
+  await expect(message).toBeVisible();
+  // Scrolls the tab to behind the message, then taps right there.
+  await tab.evaluate((element) => {
+    const { top, height } = document.querySelector(".toast").getBoundingClientRect();
+    window.scrollBy({ top: element.getBoundingClientRect().top - top - height / 2 + element.offsetHeight / 2, behavior: "instant" });
+  });
+  const place = await message.boundingBox();
+  const { x, width } = await tab.boundingBox();
+  await page.mouse.click(x + width / 2, place.y + place.height / 2);
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(message).toBeVisible();
+  await expect(page.locator(".toast")).toHaveCount(0, { timeout: 15000 });
+});
+
+test("the field filter shows only that field", async ({ player, page }) => {
+  await player.start();
+  await player.openTab("Browse");
+  const list = page.locator("#posting-list > li");
+  await expect(list).toHaveCount(POSTINGS.length);
+  const toggle = page.locator("#filters-toggle");
+  if (await toggle.isVisible()) await toggle.click();
+  await page.locator("#field-select").selectOption("business");
+  await expect(list).toHaveCount(1);
+  await expect(list).toContainText(accounting.company_name);
+});
+
+test("buying a theme costs coins, changes the colors, and lasts", async ({ player, page }) => {
+  await player.startExperienced();
+  const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--brand"));
+  const [coinsBefore, accentBefore] = [await player.coins(), await accent()];
+  await page.locator("#shop-button").click();
+  await page.locator("#item-shop-panel .item-tile").filter({ hasText: THEME.name }).getByRole("button").click();
+  await page.locator("#shop-close").click();
+  expect(await player.coins(), "coins after buying").toBe(coinsBefore - THEME.cost);
+
+  await player.reload();
+  expect(await player.coins(), "coins after a reload").toBe(coinsBefore - THEME.cost);
+  expect(await accent(), "the theme's color").not.toBe(accentBefore);
+});
+
+test("every Stats section shows its cards", async ({ player, page }) => {
+  await player.startExperienced();
+  await player.openTab("Stats");
+  const sections = page.locator("#stats-sections");
+  const cards = page.locator("#stats-content");
+  await expect(cards).toContainText("Your pipeline");
+  await sections.getByRole("button", { name: "Collection" }).click();
+  await expect(cards).toContainText("Quest map");
+  await expect(cards).toContainText("Rejection cards");
+  await sections.getByRole("button", { name: "Improve" }).click();
+  await expect(cards).toContainText("Skill gaps");
+  await expect(cards).toContainText("Which resume works");
+});
+
+test("marking an application rejected flips over a card that's in the album", async ({ player, page }) => {
+  await player.start();
+  await player.press("Mark applied");
+  await player.openTab("Browse");
+  await page.getByRole("tab", { name: /Applied/ }).click();
+  await page.locator(".stage-select").selectOption("rejected");
+  const dialog = page.locator("#cards-dialog");
+  await expect(dialog).toContainText(first.company_name);
+  await dialog.getByRole("button", { name: "See my album" }).click();
+  await expect(dialog).toContainText("1 of 24 collected");
+});
+
+test("no tab scrolls sideways", async ({ player }) => {
+  await player.startExperienced();
+  for (const tab of ["Discover", "Browse", "Stats", "Friends"]) {
+    await player.openTab(tab);
+    await player.expectNoSidewaysScroll();
+  }
+});

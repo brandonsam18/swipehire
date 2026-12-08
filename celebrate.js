@@ -23,7 +23,7 @@ export function effectsLayer() {
 
 /**
  * Shows a short message at the top of the screen, clear of the deck buttons.
- * Hovering over it (or tapping it) dismisses it early. Variants: "xp", "quest", "trophy", "level".
+ * Taps go through it to whatever is underneath (see styles.css). Variants: "xp", "quest", "trophy", "level".
  */
 export function showToast(text, variant = "xp") {
   if (!toastStack) {
@@ -39,14 +39,10 @@ export function showToast(text, variant = "xp") {
   toastStack.append(toast);
   while (toastStack.children.length > MAX_TOASTS) toastStack.firstElementChild.remove();
 
-  const dismiss = () => {
-    if (toast.classList.contains("leaving")) return;
+  setTimeout(() => {
     toast.classList.add("leaving");
     toast.addEventListener("animationend", () => toast.remove(), { once: true });
-  };
-  toast.addEventListener("pointerenter", dismiss);
-  toast.addEventListener("click", dismiss);
-  setTimeout(dismiss, TOAST_DURATION_MS);
+  }, TOAST_DURATION_MS);
 }
 
 /** Bursts confetti from the middle of the screen. Skipped when the device asks for less motion. */
