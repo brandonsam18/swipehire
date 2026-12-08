@@ -17,6 +17,8 @@ const APPLICATIONS_BY_DAY = [
   [14, 1], [15, 3], [18, 2], [22, 1], [23, 5], [29, 2], [34, 1], [35, 2], [41, 3], [52, 2],
 ];
 const UNOPENED_CHESTS = 2;
+// Resume versions, newest first, by the first application (counting from the newest) sent with each.
+const VERSION_STARTS = [["data", 0], ["software", 4], ["general", 20]];
 
 // [company, role, field, location], newest application first, then saved ones.
 const SAMPLE_JOBS = [
@@ -157,7 +159,8 @@ export function buildDemo(now = new Date()) {
   const days = APPLICATIONS_BY_DAY.flatMap(([daysAgo, count]) => Array(count).fill(daysAgo));
   const applications = days.map((daysAgo, index) => {
     const [company, title, fieldId] = jobs[index];
-    return { at: daysBefore(now, daysAgo).toISOString(), fresh: index % 3 === 0, roleIds: [`field:${fieldId}`], metroIds: [], company, title, fieldId };
+    const [resumeVersion] = VERSION_STARTS.findLast(([, start]) => index >= start);
+    return { resumeVersion, at: daysBefore(now, daysAgo).toISOString(), fresh: index % 3 === 0, roleIds: [`field:${fieldId}`], metroIds: [], company, title, fieldId };
   });
   addStories(applications, now);
 
@@ -188,7 +191,14 @@ export function buildDemo(now = new Date()) {
       savedPostings: saved,
       wallet,
       dailyPlan: { day: "", items: [], checked: [], doneDays },
-      resume: { text: "Python, Java, JavaScript, SQL, machine learning, data analysis, Git", fileName: "", added: [], removed: [] },
+      resume: {
+        text: "Python, Java, JavaScript, SQL, machine learning, data analysis, Git",
+        fileName: "",
+        added: [],
+        removed: [],
+        versions: [{ id: "general", name: "General" }, { id: "software", name: "Software" }, { id: "data", name: "Data" }],
+        currentVersion: "data",
+      },
       // Trophies already celebrated, and no tour or tips popping up over the demo.
       gameProgress: {
         level: progress.level,

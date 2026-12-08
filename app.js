@@ -60,8 +60,9 @@ import { backToDeckOnPhone, setUpPhoneLayout } from "./phone-layout.js";
 import { prepKind, prepProgress } from "./prep.js";
 import { openRecap, setUpRecap } from "./recap-view.js";
 import { buildRecap } from "./recap.js";
-import { openResume, refreshResume, setUpResume } from "./resume-view.js";
+import { openResume, openResumeVersions, refreshResume, setUpResume } from "./resume-view.js";
 import { matchPosting, resumeSkills, stateCodeFrom } from "./resume.js";
+import { currentVersion, versionStats } from "./resume-versions.js";
 import { groupByRole, handledRoles, oneCardPerRole, roleKeyOf, roleLocations } from "./role-cards.js";
 import { ROLES, roleIdsOf } from "./roles.js";
 import { SCHOOL_YEARS, excludedForYear, isUnderclassPick, yearInfo } from "./school-year.js";
@@ -428,13 +429,15 @@ function postingFacts(posting) {
 }
 
 function markApplied(posting, at = new Date().toISOString()) {
+  const version = currentVersion(activity.resume);
   const application = {
     at,
     fresh: !isOwn(posting) && new Date(at).getTime() / 1000 - posting.date_posted < FRESH_POSTING_DAYS * 86400,
     ...postingFacts(posting),
+    ...(version ? { resumeVersion: version.id } : {}),
   };
   appliedPostings[posting.id] = application;
-  showToast(`✓ Applied to ${posting.company_name}  +${applicationXp(application)} XP · +${applicationCoins(application)} 🪙`, "xp");
+  showToast(`✓ Applied to ${posting.company_name}  +${applicationXp(application)} XP · +${applicationCoins(application)} 🪙${version ? ` · 📄 ${version.name}` : ""}`, "xp");
   playCelebration(activity.wallet.celebration);
 }
 
@@ -846,7 +849,11 @@ function renderCurrentStats() {
   if (!progress) return;
   const stats = currentStats();
   document.getElementById("recap-button").hidden = stats.total === 0;
-  renderStats(stats, progress, beatenBosses(appliedPostings).length);
+  renderStats(stats, progress, {
+    bossesBeaten: beatenBosses(appliedPostings).length,
+    resumes: versionStats(Object.values(appliedPostings), activity.resume),
+    openVersions: openResumeVersions,
+  });
 }
 
 function playRecap() {

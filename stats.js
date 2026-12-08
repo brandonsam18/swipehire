@@ -6,13 +6,24 @@ import { weekKey } from "./weekly.js";
 export const WEEKS_SHOWN = 12;
 const DAY_MS = 86400000;
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const RESPONSE_STAGES = ["assessment", "interview", "offer", "rejected"];
+const FORWARD_STAGES = ["assessment", "interview", "offer"];
+const RESPONSE_STAGES = [...FORWARD_STAGES, "rejected"];
 
 function reachedAny(application, stages) {
   return stages.some((stage) => application.reached?.[stage]);
 }
 
-function percent(part, whole) {
+/** Whether the company replied at all, even to say no. */
+export function wasAnswered(application) {
+  return reachedAny(application, RESPONSE_STAGES);
+}
+
+/** Whether the application got an online assessment, an interview, or an offer. */
+export function movedForward(application) {
+  return reachedAny(application, FORWARD_STAGES);
+}
+
+export function percent(part, whole) {
   return whole ? Math.round((part / whole) * 100) : 0;
 }
 
@@ -56,7 +67,7 @@ function findBiggestDay(applications) {
  */
 export function computeStats(applications, now = new Date()) {
   const total = applications.length;
-  const heardBack = applications.filter((application) => reachedAny(application, RESPONSE_STAGES));
+  const heardBack = applications.filter(wasAnswered);
   const interviews = applications.filter((application) => reachedAny(application, ["interview", "offer"])).length;
   const offers = applications.filter((application) => application.reached?.offer).length;
 
@@ -74,7 +85,7 @@ export function computeStats(applications, now = new Date()) {
   // Each stage counts applications that got at least that far.
   const pipeline = [
     { id: "applied", name: "Applied", count: total },
-    { id: "assessment", name: "Online assessment or later", count: applications.filter((application) => reachedAny(application, ["assessment", "interview", "offer"])).length },
+    { id: "assessment", name: "Online assessment or later", count: applications.filter(movedForward).length },
     { id: "interview", name: "Interview or later", count: interviews },
     { id: "offer", name: "Offer", count: offers },
   ].map((stage) => ({ ...stage, percent: percent(stage.count, total) }));
@@ -84,7 +95,7 @@ export function computeStats(applications, now = new Date()) {
     const fieldId = application.fieldId ?? "other";
     const entry = fieldTotals.get(fieldId) ?? { fieldId, applied: 0, heardBack: 0 };
     entry.applied += 1;
-    if (reachedAny(application, RESPONSE_STAGES)) entry.heardBack += 1;
+    if (wasAnswered(application)) entry.heardBack += 1;
     fieldTotals.set(fieldId, entry);
   }
   const fields = [...fieldTotals.values()]

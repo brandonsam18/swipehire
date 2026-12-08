@@ -10,9 +10,11 @@ import { burstConfetti, showToast } from "./celebrate.js";
 import { saveFile } from "./download.js";
 import { currentStage } from "./game.js";
 import { MAX_PREP_NOTES_LENGTH, PREP_CHECKLISTS, PREP_REWARD, prepItems, prepKind, prepProgress, withPrepItem } from "./prep.js";
+import { isNewestApplication, versionOf, versionsOf } from "./resume-versions.js";
 
 const detailsDialog = document.getElementById("details-dialog");
 const notesInput = document.getElementById("details-notes");
+const versionSelect = document.getElementById("details-version");
 const eventList = document.getElementById("details-events");
 const prepSection = document.getElementById("details-prep");
 const prepList = document.getElementById("prep-items");
@@ -190,6 +192,23 @@ export function toggleBoss() {
   if (won) burstConfetti();
 }
 
+// ---------- Resume version ----------
+
+function renderVersion() {
+  const versions = versionsOf(activity.resume);
+  document.getElementById("details-resume").hidden = versions.length === 0;
+  versionSelect.replaceChildren(new Option("Not set", ""), ...versions.map((version) => new Option(version.name, version.id)));
+  versionSelect.value = versionOf(currentApplication(), activity.resume)?.id ?? "";
+}
+
+function changeVersion() {
+  const application = currentApplication();
+  application.resumeVersion = versionSelect.value;
+  // Correcting an older application doesn't change which resume is being sent now.
+  if (versionSelect.value && isNewestApplication(application, activity.applied)) activity.resume.currentVersion = versionSelect.value;
+  detailsChanged();
+}
+
 // ---------- Dates ----------
 
 function renderEvents() {
@@ -218,6 +237,7 @@ export function openDetails(posting) {
   notesInput.value = application.notes ?? "";
   prepNotesInput.value = application.prepNotes ?? "";
   renderPrep();
+  renderVersion();
   renderEvents();
   detailsDialog.showModal();
 }
@@ -231,6 +251,7 @@ export function setUpDetails({ changed, prepChanged }) {
   onDetailsChange = changed;
   onPrepChange = prepChanged;
   setUpBattle(toggleBoss);
+  versionSelect.addEventListener("change", changeVersion);
   notesInput.maxLength = MAX_NOTES_LENGTH;
   prepNotesInput.maxLength = MAX_PREP_NOTES_LENGTH;
   prepNotesInput.addEventListener("input", () => {

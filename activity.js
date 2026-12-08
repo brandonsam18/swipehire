@@ -6,6 +6,7 @@ import { mergeAlerts } from "./alerts.js";
 import { emptyAnswers, mergeAnswers } from "./answers.js";
 import { emptyPlan, mergePlans } from "./daily-plan.js";
 import { emptyResume } from "./resume.js";
+import { mergeResumes } from "./resume-versions.js";
 import { emptyWallet } from "./shop.js";
 import { createSync } from "./sync.js";
 import { mergeRecords, readRecord } from "./tips.js";
@@ -44,7 +45,8 @@ export const activity = {
   seen: emptySeen(),
   wallet: emptyWallet(),
   answers: emptyAnswers(),
-  // The player's resume text and skill edits, for Best matches (see resume.js).
+  // The player's resume text and skill edits, for Best matches (see resume.js), and the
+  // names of the versions they send (see resume-versions.js).
   resume: emptyResume(),
   // Saved searches and how far the player has looked (see alerts.js).
   alerts: [],
@@ -128,8 +130,7 @@ function mergeActivity(account, guest) {
     challenges: accountWallet.challenges,
   };
   merged.answers = account.answers ? mergeAnswers(account.answers, guest.answers) : guest.answers;
-  // The account's resume wins; a guest resume fills in only if the account has none.
-  merged.resume = account.resume?.text ? account.resume : guest.resume ?? account.resume;
+  merged.resume = mergeResumes(account.resume, guest.resume);
   merged.alerts = mergeAlerts(account.alerts ?? [], guest.alerts ?? []);
   merged.plan = mergePlans(account.plan, guest.plan);
   return merged;

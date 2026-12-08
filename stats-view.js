@@ -2,6 +2,7 @@
 // fields respond, and a few quick facts. Everything uses the theme's accent
 // color, drawn with plain elements so it works in every theme and on phones.
 import { fieldById } from "./fields.js";
+import { ENOUGH_TO_TELL } from "./resume-versions.js";
 
 const statsContent = document.getElementById("stats-content");
 
@@ -102,8 +103,46 @@ function createWeeklyChart(weeks) {
   return card;
 }
 
-/** Draws the Stats tab from computeStats(), the player's streaks, and how many bosses they've beaten. */
-export function renderStats(stats, { currentStreak, bestStreak }, bossesBeaten) {
+// How each resume version is doing, or an offer to add some once there's enough to compare.
+function createResumeCard({ versions, untagged }, total, openVersions) {
+  if (versions.length === 0 && total < ENOUGH_TO_TELL) return [];
+  const card = createCard(
+    "Which resume works",
+    versions.length
+      ? "“Moved forward” means an online assessment, interview, or offer. A rejection only counts as a reply, and newer applications may still hear back."
+      : "Do you send more than one resume? Name each version to see which one gets more replies.",
+  );
+  const list = createElement("ul", "meter-list");
+  for (const version of versions) {
+    const counts = `${version.sent} sent · ${version.replied} replied`;
+    if (version.stillNeeded === 0) {
+      list.append(createMeterRow(version.name, version.forwardPercent, `${counts} · ${version.forwardPercent}% moved forward`));
+      continue;
+    }
+    const row = createElement("li", "meter-row");
+    row.append(
+      createElement("span", "meter-name", version.name),
+      createElement("span", "too-early-note", `Too early to tell: ${version.stillNeeded} more to go`),
+      createElement("span", "meter-figure", counts),
+    );
+    list.append(row);
+  }
+  if (versions.length) card.append(list);
+  if (versions.length && untagged) {
+    card.append(createElement("p", "stats-card-subtitle resume-untagged", `${untagged} application${untagged === 1 ? " has" : "s have"} no version. You can set it in 📝 Details.`));
+  }
+  const button = createElement("button", "button button-secondary resume-versions-button", versions.length ? "📄 Edit versions" : "📄 Add versions");
+  button.type = "button";
+  button.addEventListener("click", openVersions);
+  card.append(button);
+  return [card];
+}
+
+/**
+ * Draws the Stats tab from computeStats() and the player's streaks.
+ * @param resumes versionStats(), with `openVersions()` to edit the versions
+ */
+export function renderStats(stats, { currentStreak, bestStreak }, { bossesBeaten, resumes, openVersions }) {
   if (stats.total === 0) {
     const empty = createElement("div", "stats-empty");
     empty.append(
@@ -151,5 +190,5 @@ export function renderStats(stats, { currentStreak, bestStreak }, bossesBeaten) 
   );
   facts.append(factTiles);
 
-  statsContent.replaceChildren(tiles, createWeeklyChart(stats.weeks), pipeline, fields, facts);
+  statsContent.replaceChildren(tiles, createWeeklyChart(stats.weeks), pipeline, ...createResumeCard(resumes, stats.total, openVersions), fields, facts);
 }

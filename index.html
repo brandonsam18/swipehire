@@ -517,6 +517,11 @@
         <textarea id="prep-notes" class="answer-text details-notes" rows="4" placeholder="Your “tell me about yourself”, stories to tell, questions to ask them…"></textarea>
       </section>
 
+      <section id="details-resume" class="shop-section" hidden>
+        <label class="shop-section-title" for="details-version">📄 Resume you sent</label>
+        <select id="details-version" class="event-type details-version"></select>
+      </section>
+
       <section class="shop-section">
         <label class="shop-section-title" for="details-notes">Notes</label>
         <textarea id="details-notes" class="answer-text details-notes" rows="5" placeholder="Interviewer names, questions they asked, what to prepare…"></textarea>
@@ -561,6 +566,19 @@
           <datalist id="skill-suggestions"></datalist>
           <button class="button button-secondary" type="submit">Add</button>
         </form>
+      </section>
+
+      <section id="resume-versions" class="shop-section" aria-labelledby="resume-versions-heading">
+        <h3 id="resume-versions-heading" class="shop-section-title">Resume versions</h3>
+        <p class="answers-warning">Send different resumes to different jobs? Name each one, and Stats shows which gets more replies. These are only names: Best matches uses the resume above.</p>
+        <p id="version-hint" class="version-hint">Pick the one you're sending now. New applications get tagged with it.</p>
+        <ul id="version-list" class="version-list"></ul>
+        <form id="add-version-form" class="add-skill-form">
+          <label class="visually-hidden" for="add-version-input">Add a resume version</label>
+          <input id="add-version-input" class="answer-input" type="text" placeholder="Like Software or Data" autocomplete="off" />
+          <button class="button button-secondary" type="submit">Add</button>
+        </form>
+        <p id="version-status" class="version-status" aria-live="polite"></p>
       </section>
 
       <div class="answer-buttons">
