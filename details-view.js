@@ -1,5 +1,5 @@
 // The Details panel for one application: interview prep (at the OA and
-// Interview stages), notes, and dated events (interviews, assessments,
+// Interview stages), the offer (see offers-view.js), notes, and dated events (interviews, assessments,
 // follow-ups). Edits save as the player types.
 import { activity, saveActivity } from "./activity.js";
 import { EVENT_TYPES, MAX_NOTES_LENGTH, eventType, newEvent } from "./application-details.js";
@@ -10,6 +10,7 @@ import { burstConfetti, showToast } from "./celebrate.js";
 import { saveFile } from "./download.js";
 import { openDuel } from "./duels-view.js";
 import { currentStage } from "./game.js";
+import { renderOfferSection } from "./offers-view.js";
 import { MAX_PREP_NOTES_LENGTH, PREP_CHECKLISTS, PREP_REWARD, prepItems, prepKind, prepProgress, withPrepItem } from "./prep.js";
 import { isNewestApplication, versionOf, versionsOf } from "./resume-versions.js";
 
@@ -239,6 +240,7 @@ export function openDetails(posting) {
   document.getElementById("details-subtitle").textContent = posting.title;
   notesInput.value = application.notes ?? "";
   prepNotesInput.value = application.prepNotes ?? "";
+  renderOfferSection({ postingId: posting.id, posting, application: currentApplication, changed: detailsChanged });
   renderPrep();
   renderVersion();
   renderEvents();

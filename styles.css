@@ -1881,6 +1881,137 @@ kbd {
   margin-top: 6px;
 }
 
+/* Offers */
+
+.offer-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  align-items: start;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.offer-field input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* iPhones otherwise size date boxes to their own content, wider than the panel. */
+.offer-field input[type="date"] {
+  appearance: none;
+}
+
+.offer-total {
+  display: grid;
+  gap: 2px;
+  margin: 14px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: 0.9rem;
+}
+
+.offer-total-amount {
+  font-size: 1.1rem;
+}
+
+.compare-dialog {
+  width: min(600px, calc(100vw - 32px));
+}
+
+.compare-picks,
+.compare-names,
+.compare-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.compare-select {
+  width: 100%;
+  font-weight: 700;
+}
+
+.compare-summary {
+  margin: 8px 0 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.compare-table,
+.compare-table tbody {
+  display: block;
+}
+
+/* Stays in view while scrolling, so it's always clear whose column is whose. */
+.compare-head {
+  display: block;
+  position: sticky;
+  /* The panel's padding, so nothing shows above the names. */
+  top: -20px;
+  z-index: 1;
+  margin-bottom: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.compare-name {
+  padding: 0 2px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.compare-row {
+  gap: 4px 8px;
+  margin-bottom: 12px;
+}
+
+/* Each label sits above its two values, so both fit on a phone. */
+.compare-label {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  text-align: left;
+  color: var(--muted);
+}
+
+.compare-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  overflow-wrap: anywhere;
+}
+
+.compare-cell.better {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.compare-value {
+  font-weight: 700;
+}
+
+.compare-row:first-child .compare-value {
+  font-size: 1.3rem;
+}
+
+.compare-blank,
+.compare-detail {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.compare-badge {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
 .event-row {
   display: grid;
   gap: 8px;

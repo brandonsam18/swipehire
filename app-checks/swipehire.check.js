@@ -172,3 +172,35 @@ test("the Friends tab has a dot until the waiting request is accepted", async ({
   await player.press("Accept");
   await expect(dot).toBeHidden();
 });
+
+test("two offers show side by side with total pay on top, and last after a reload", async ({ player, page }) => {
+  await player.start();
+  const dialog = page.locator("#details-dialog");
+  const openApplied = async () => {
+    await player.openTab("Browse");
+    await page.getByRole("tab", { name: /Applied/ }).click();
+  };
+  const addOffer = async (company, { pay, weeks }) => {
+    const job = page.locator(".posting").filter({ hasText: company });
+    await job.locator(".stage-select").selectOption("offer");
+    await job.locator(".details-button").click();
+    await dialog.getByLabel("Pay per hour").fill(pay);
+    await dialog.getByLabel("Number of weeks").fill(weeks);
+    await dialog.getByRole("button", { name: "Done" }).click();
+  };
+  await player.press("Mark applied");
+  await expect(player.deckCard).toHaveCount(0);
+  await player.press("Mark applied");
+  await openApplied();
+  await addOffer(first.company_name, { pay: "30", weeks: "12" });
+  await addOffer(accounting.company_name, { pay: "$35", weeks: "10" });
+
+  await player.reload();
+  await openApplied();
+  await player.press("⚖️ Compare offers");
+  const compare = page.locator("#compare-dialog");
+  await expect(compare).toContainText(`${first.company_name} pays $400 more in total.`);
+  await expect(compare.locator(".compare-row").first()).toContainText("$14,400");
+  const extra = await compare.evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(extra, "pixels the panel is too wide").toBeLessThanOrEqual(0);
+});

@@ -58,6 +58,8 @@ import { createJobDetailsButton, openJobDetails, setUpJobDetails } from "./job-d
 import { METRO_AREAS, STATE_NAMES, isRemoteUs, metroIdOf, stateCodeOf } from "./locations.js";
 import { guessCompanyDomain, logoUrl } from "./logos.js";
 import { canGhost, followUpNudges, ghostable, withFollowUp, withRemindersOff, withSnooze } from "./nudges.js";
+import { currentOffers, hasOfferDetails } from "./offers.js";
+import { setUpOffers } from "./offers-view.js";
 import { openOwnPosting, setUpOwnPostings } from "./own-postings-view.js";
 import { OWN_SOURCE, ownPosting, similarPostings } from "./own-postings.js";
 import { cachePostings, readCachedPostings } from "./postings-cache.js";
@@ -479,7 +481,7 @@ function afterActivityChange() {
 function toggleApplied(posting) {
   if (posting.id in appliedPostings) {
     const application = appliedPostings[posting.id];
-    const message = `Un-mark ${posting.company_name} as applied? This also deletes its notes and dates, and can't be undone.`;
+    const message = `Un-mark ${posting.company_name} as applied? This also deletes its notes, dates, and offer details, and can't be undone.`;
     if (hasDetails(application) && !window.confirm(message)) return;
     delete appliedPostings[posting.id];
     if (isOwn(posting)) {
@@ -1235,6 +1237,7 @@ function createDetailsButton(posting, application) {
     const prep = prepProgress(application, kind);
     text = `📝 Details · 🎯 ${prep.complete ? "✓" : `${prep.done}/${prep.total}`}`;
   }
+  if (currentStage(application) === "offer" && !hasOfferDetails(application)) text = "📝 Details · 🎉 Add offer";
   const button = createElement("button", "button button-secondary details-button", text);
   button.type = "button";
   button.setAttribute("aria-label", `${kind ? "Prep, notes," : "Notes"} and dates for your application to ${posting.company_name}`);
@@ -1452,7 +1455,7 @@ function renderUpcoming() {
       const type = eventType(event.type);
       const posting = postingsById.get(postingId);
       const company = posting?.company_name ?? application.company ?? "An application";
-      const when = formatEventTime(time);
+      const when = formatEventTime(time, new Date(), { dayOnly: event.type === "answer-by" });
       const item = createElement("li", "upcoming-row");
       const button = createElement("button", `upcoming-item${/^(Today|Tomorrow)/.test(when) ? " soon" : ""}`);
       button.type = "button";
@@ -1530,6 +1533,7 @@ function renderPipeline() {
   const pipeline = document.getElementById("pipeline");
   pipeline.hidden = statusFilter !== "applied";
   document.getElementById("export-browse-row").hidden = statusFilter !== "applied";
+  document.getElementById("compare-button").hidden = currentOffers(appliedPostings).length < 2;
   if (pipeline.hidden) return;
   // Counted here, not taken from the game progress, which updates after the list redraws.
   const applications = Object.values(appliedPostings);
@@ -2178,6 +2182,7 @@ setUpDuels({
   },
 });
 document.getElementById("duel-button").addEventListener("click", () => openDuel({ fieldId: mainField(Object.values(appliedPostings)) }));
+setUpOffers({ applied: () => appliedPostings, postingFor, openApplication, closeDetails: () => detailsDialog.close() });
 setUpDetails({
   changed: () => {
     renderUpcoming();

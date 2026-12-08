@@ -60,6 +60,7 @@ const SAVED_JOBS = [
 
 // A new one for the top of the deck, at a company where the sample player knows someone.
 const NEW_JOB = ["Snickerdoodle Software", "Software Engineering Intern", "computing", "Chicago, IL"];
+const OFFER_STARTS = ["2027-05-24", "2027-06-07"];
 const CONTACTS = [
   ["Maya Chen", "Snickerdoodle Software", "Teaching assistant in my programming class"],
   ["Jordan Lee", "Comet Cupcake Tech", "Met at the career fair"],
@@ -110,6 +111,10 @@ function addStories(applications, now) {
   move(36, "assessment", "interview", "offer");
   beat(36, "assessment", false);
   beat(36, "interview", true);
+  applications[36].offer = { pay: "31", weeks: "12", housing: "2500", start: OFFER_STARTS[0], answerBy: dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 9)) };
+  // A second one, so there's something to compare.
+  move(39, "offer");
+  applications[39].offer = { pay: "36", weeks: "10", housing: "0", start: OFFER_STARTS[1], answerBy: dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 12)) };
   move(30, "interview", "rejected");
   beat(30, "interview", false);
   move(25, "assessment", "rejected");
