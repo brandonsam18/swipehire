@@ -243,6 +243,12 @@
             <ul id="weekly-list" class="quest-list"></ul>
             <p id="weekly-reward" class="weekly-reward"></p>
           </div>
+          <div class="upcoming">
+            <h2 class="quests-heading">🎤 Interview practice</h2>
+            <button id="duel-button" class="upcoming-item duel-button" type="button">
+              <span class="upcoming-icon">⚔️</span><span>Practice duel: answer a boss's questions out loud</span>
+            </button>
+          </div>
           <div id="bosses" class="upcoming" hidden>
             <h2 class="quests-heading">⚔️ Boss battles <span id="boss-count" class="quests-reset"></span></h2>
             <ul id="boss-list" class="upcoming-list"></ul>
@@ -505,6 +511,7 @@
         </div>
         <p id="boss-text" class="boss-text"></p>
         <button id="boss-button" class="button" type="button"></button>
+        <button id="boss-duel-button" class="button button-secondary" type="button" hidden>🎤 Practice duel</button>
       </section>
 
       <section id="details-prep" class="shop-section prep-section" aria-labelledby="prep-heading" hidden>
@@ -745,6 +752,22 @@
       </div>
       <p id="feedback-read-note" class="feedback-read-note" role="status"></p>
       <ul id="feedback-read-list" class="feedback-read-list"></ul>
+    </dialog>
+
+    <dialog id="duel-dialog" class="trophy-dialog duel-dialog" aria-labelledby="duel-heading">
+      <div class="dialog-header">
+        <h2 id="duel-heading">⚔️ Practice duel</h2>
+        <button id="duel-close" class="icon-button" type="button" aria-label="Close practice duel">✕</button>
+      </div>
+      <div class="duel-boss">
+        <span id="duel-boss-icon" class="boss-icon" aria-hidden="true"></span>
+        <div class="boss-info">
+          <h3 id="duel-boss-name" class="boss-name"></h3>
+          <div class="boss-health"><div id="duel-health-fill" class="boss-health-fill"></div></div>
+          <p id="duel-health-text" class="boss-health-text" aria-live="polite"></p>
+        </div>
+      </div>
+      <div id="duel-stage" class="duel-stage"></div>
     </dialog>
 
     <dialog id="recap-dialog" class="recap-dialog" aria-label="Your season recap">

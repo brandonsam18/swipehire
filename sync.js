@@ -7,8 +7,9 @@ import { changedUnits, isSame, mergeProgress, mergeTimes } from "./merge-progres
 
 // Raise this when a change to saved progress would confuse older copies of the app.
 // They then ask the player to refresh, and firestore.rules refuses their saves.
-// 2: contacts, which older copies would leave out when saving.
-export const DATA_VERSION = 2;
+// Versions 2 (contacts) and 3 (duels) were needed because older copies left out new parts
+// when saving. From 3 on, saving keeps parts it doesn't know, so adding one doesn't need a new version.
+export const DATA_VERSION = 3;
 
 const SAVE_TIMEOUT_MS = 15000;
 const FIRST_RETRY_MS = 5000;
@@ -161,6 +162,7 @@ export function createSync({ cloud, progress, storage, storageKey, canReplace = 
           if ((account?.version ?? 0) > DATA_VERSION) throw new OutdatedError();
           const remoteTimes = readTimes(account);
           return {
+            ...account,
             ...mergeProgress(baseBefore, progressIn(account), local, { remoteTimes, localTimes: times }),
             changedAt: JSON.stringify(mergeTimes(times, remoteTimes)),
             revision: (account?.revision ?? 0) + 1,

@@ -25,6 +25,8 @@ import { setTextWithCoins } from "./coin-icon.js";
 import { renderPlan, setUpPlan } from "./daily-plan-view.js";
 import { planRows, updatedPlan, withDateChecked } from "./daily-plan.js";
 import { renderDeck, swipeTopCard } from "./deck.js";
+import { mainField } from "./duels.js";
+import { openDuel, setUpDuels } from "./duels-view.js";
 import { isSameCompany } from "./contacts.js";
 import { createReferralButton, openContacts, setUpContacts } from "./contacts-view.js";
 import { DEMO_USER, SAMPLE_SOURCE } from "./demo-data.js";
@@ -764,6 +766,7 @@ function computeCurrentProgress() {
     frozenDays: activity.wallet.freezesUsed,
     challengeWins: challengeWins(activity.wallet.challenges),
     plansDone: activity.plan.doneDays.length,
+    duelDays: activity.duels.days.length,
   });
 }
 
@@ -1985,6 +1988,13 @@ document.getElementById("tour-button").addEventListener("click", () =>
 setUpTips({ readySteps: tipsReadyNow, shown: (id) => rememberHelp({ seenTipIds: [id] }) });
 document.getElementById("answers-button").addEventListener("click", () => openAnswers());
 setUpAnswers();
+setUpDuels({
+  finished: () => {
+    updateGame({ celebrate: true });
+    saveActivity();
+  },
+});
+document.getElementById("duel-button").addEventListener("click", () => openDuel({ fieldId: mainField(Object.values(appliedPostings)) }));
 setUpDetails({
   changed: () => {
     renderUpcoming();

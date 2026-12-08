@@ -2,6 +2,7 @@
 // Everything is calculated from the player's saved activity, so un-marking an
 // application takes its XP back and nothing can get out of sync.
 import { battleRewards } from "./bosses.js";
+import { DUEL_REWARD } from "./duels.js";
 import { PREP_REWARD, completedPrepCount } from "./prep.js";
 import { WEEKLY_REWARD, weeklyProgress } from "./weekly.js";
 
@@ -202,8 +203,9 @@ function levelFor(xp) {
  * @param frozenDays "YYYY-MM-DD" days covered by a streak freeze, which count toward streaks
  * @param challengeWins friend challenges won (kept in the wallet)
  * @param plansDone days that everything on Today's plan got done
+ * @param duelDays days that a practice duel was finished
  */
-export function computeProgress(applications, savedDates, { now = new Date(), frozenDays = [], challengeWins = 0, plansDone = 0 } = {}) {
+export function computeProgress(applications, savedDates, { now = new Date(), frozenDays = [], challengeWins = 0, plansDone = 0, duelDays = 0 } = {}) {
   const days = groupByDay(applications, savedDates);
   const todayKey = dayKey(now);
   const appliedDays = new Set([...days].filter(([, day]) => day.applications.length > 0).map(([key]) => key));
@@ -256,6 +258,7 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     followUps * FOLLOW_UP_REWARD.xp +
     prepDone * PREP_REWARD.xp +
     plansDone * PLAN_REWARD.xp +
+    duelDays * DUEL_REWARD.xp +
     battles.xp +
     stats.applicationCount * XP_PER_APPLICATION +
     stats.freshCount * XP_FRESH_BONUS +
@@ -278,6 +281,7 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     followUpCoins: followUps * FOLLOW_UP_REWARD.coins,
     prepCoins: prepDone * PREP_REWARD.coins,
     planCoins: plansDone * PLAN_REWARD.coins,
+    duelCoins: duelDays * DUEL_REWARD.coins,
     battleCoins: battles.coins,
     flawlessWins: battles.chests,
     weekly,

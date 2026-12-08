@@ -159,6 +159,15 @@ test("undoing something while it's still saving sticks", async (t) => {
   assert.deepEqual([phone.progress.applied, cloud.account.applied], [{}, {}]);
 });
 
+test("saving keeps parts of the account that this copy of the app doesn't know about", async (t) => {
+  const cloud = fakeCloud({ ...emptyProgress(), version: DATA_VERSION, revision: 1 });
+  const phone = openDevice(t, cloud);
+  cloud.account.pets = { rex: { name: "Rex" } };
+  await phone.change((progress) => (progress.applied.meta = { at: "1" }));
+  assert.deepEqual(cloud.account.pets, { rex: { name: "Rex" } });
+  assert.ok(cloud.account.applied.meta);
+});
+
 test("an older copy of the app stops saving and asks for a refresh", async (t) => {
   const cloud = fakeCloud();
   const phone = openDevice(t, cloud);

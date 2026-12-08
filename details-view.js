@@ -8,12 +8,14 @@ import { renderBattle, setUpBattle } from "./bosses-view.js";
 import { buildIcs, calendarEvent, googleCalendarUrl, icsFileName } from "./calendar.js";
 import { burstConfetti, showToast } from "./celebrate.js";
 import { saveFile } from "./download.js";
+import { openDuel } from "./duels-view.js";
 import { currentStage } from "./game.js";
 import { MAX_PREP_NOTES_LENGTH, PREP_CHECKLISTS, PREP_REWARD, prepItems, prepKind, prepProgress, withPrepItem } from "./prep.js";
 import { isNewestApplication, versionOf, versionsOf } from "./resume-versions.js";
 
 const detailsDialog = document.getElementById("details-dialog");
 const notesInput = document.getElementById("details-notes");
+const duelButton = document.getElementById("boss-duel-button");
 const versionSelect = document.getElementById("details-version");
 const eventList = document.getElementById("details-events");
 const prepSection = document.getElementById("details-prep");
@@ -144,6 +146,7 @@ function renderPrep() {
   const application = currentApplication();
   renderBattle(currentPostingId, application, battleKind(application));
   const kind = prepKind(currentStage(application));
+  duelButton.hidden = kind !== "interview" || Boolean(application.battles?.interview);
   prepSection.hidden = !kind;
   if (!kind) return;
   const progress = prepProgress(application, kind);
@@ -251,6 +254,11 @@ export function setUpDetails({ changed, prepChanged }) {
   onDetailsChange = changed;
   onPrepChange = prepChanged;
   setUpBattle(toggleBoss);
+  duelButton.addEventListener("click", () => {
+    const { company, fieldId } = currentApplication();
+    detailsDialog.close();
+    openDuel({ postingId: currentPostingId, company, fieldId });
+  });
   versionSelect.addEventListener("change", changeVersion);
   notesInput.maxLength = MAX_NOTES_LENGTH;
   prepNotesInput.maxLength = MAX_PREP_NOTES_LENGTH;

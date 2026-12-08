@@ -8,7 +8,7 @@ test("the first tour is 5 steps, and the ? button plays every step", () => {
     SHORT_TOUR.map((step) => step.id),
     ["swipe", "apply", "level", "plan", "tabs"],
   );
-  assert.equal(TOUR_STEPS.length, 17);
+  assert.equal(TOUR_STEPS.length, 18);
   assert.equal(new Set(TOUR_STEPS.map((step) => step.id)).size, TOUR_STEPS.length, "each step needs its own id");
 });
 

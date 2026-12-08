@@ -33,12 +33,12 @@ const BOSSES = {
   ],
 };
 
-/** The boss an application faces, always the same one for a posting: { icon, name }. */
+/** The boss an application faces, always the same one for a posting: { icon, name }. Without a company, it's a boss to practice on. */
 export function bossFor(postingId, kind, company) {
   let hash = 0;
   for (const character of postingId) hash = (hash * 31 + character.codePointAt(0)) >>> 0;
   const boss = BOSSES[kind][hash % BOSSES[kind].length];
-  return { icon: boss.icon, name: `The ${boss.name} of ${company}` };
+  return { icon: boss.icon, name: `The ${boss.name}${company ? ` of ${company}` : ""}` };
 }
 
 /**

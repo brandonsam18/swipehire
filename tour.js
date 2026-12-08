@@ -129,6 +129,14 @@ export const TOUR_STEPS = [
     },
   },
   {
+    id: "duel",
+    targets: ["#duel-button"],
+    title: "Practice with a duel",
+    text: "A boss asks five interview questions. Answer out loud before time runs out, then rate yourself. Questions you struggle with come back next time.",
+    addedIn: 8,
+    tip: { targets: ["#duel-button"], canWait: true, ready: ({ applied }) => applied >= 3 },
+  },
+  {
     id: "recap",
     targets: [".mode-switch"],
     title: "Play your season recap",

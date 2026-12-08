@@ -46,6 +46,7 @@ export function coinsEarned(progress) {
     (progress.followUpCoins ?? 0) +
     (progress.prepCoins ?? 0) +
     (progress.planCoins ?? 0) +
+    (progress.duelCoins ?? 0) +
     (progress.battleCoins ?? 0) +
     (progress.weeklyCoins ?? 0)
   );
