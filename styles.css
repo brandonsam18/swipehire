@@ -2151,7 +2151,7 @@ kbd {
 }
 
 .duel-clock {
-  font-size: 3rem;
+  font-size: 1.6rem;
   font-weight: 700;
   line-height: 1;
   text-align: center;
@@ -2173,6 +2173,30 @@ kbd {
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
+}
+
+/* Text under 16px makes iPhones zoom in when a field is tapped. */
+.duel-answer {
+  font-size: 1rem;
+}
+
+.duel-written {
+  display: grid;
+  gap: 4px;
+}
+
+.duel-written-text {
+  overflow-y: auto;
+  max-height: 8em;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.duel-result-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
 }
 
 .duel-tip {
@@ -2197,6 +2221,11 @@ kbd {
   justify-items: center;
   gap: 4px;
   padding: 12px 4px;
+}
+
+.duel-rating:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .duel-rating-icon {
@@ -2234,6 +2263,17 @@ kbd {
 
 .duel-results strong {
   flex: none;
+}
+
+/* Phones hide the boss while typing, so the question fits above the keyboard. */
+@media (max-width: 640px) {
+  .duel-dialog.typing .duel-boss {
+    display: none;
+  }
+
+  .duel-dialog.typing .duel-answer {
+    height: 7em;
+  }
 }
 
 /* Short phones: leaves more room for the question and ratings. */

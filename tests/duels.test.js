@@ -2,20 +2,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bossFor } from "../bosses.js";
 import { ALL_QUESTIONS, questionsFor } from "../duel-questions.js";
-import { DUEL_REWARD, duelHealth, emptyDuels, mainField, mergeDuels, pickQuestions, questionText, withDuelDone, withRating } from "../duels.js";
+import { DUEL_REWARD, duelHealth, emptyDuels, isFullAnswer, mainField, mergeDuels, pickQuestions, questionText, withDuelDone, withRating } from "../duels.js";
 import { FIELDS } from "../fields.js";
 import { computeProgress } from "../game.js";
 import { mergeProgress } from "../merge-progress.js";
 import { coinsEarned } from "../shop.js";
 
 const ids = (questions) => questions.map((question) => question.id);
-const rateAll = (duels, questions, rating, day) => questions.reduce((current, { id }) => withRating(current, id, rating, new Date(2026, 11, day)), duels);
+const rateAll = (duels, questions, rating, day) => questions.reduce((current, { id }) => withRating(current, id, rating, "", new Date(2026, 11, day)), duels);
 
 test("every field gets its own questions, and every question has a tip and its own id", () => {
   for (const { id } of FIELDS) {
     const picked = pickQuestions({}, id);
     assert.equal(new Set(ids(picked)).size, 5);
-    assert.equal(picked.filter((question) => question.isRole).length, id === "other" ? 0 : 2, id);
+    const fromField = picked.filter((question) => question.isRole).length;
+    assert.ok(id === "other" ? fromField === 0 : fromField >= 2, id);
   }
   assert.equal(pickQuestions({}, null).length, 5, "works before the first application");
   assert.equal(new Set(ids(ALL_QUESTIONS)).size, ALL_QUESTIONS.length);
@@ -25,8 +26,8 @@ test("every field gets its own questions, and every question has a tip and its o
 test("shaky questions come back next time, and stop once they go well", () => {
   const first = pickQuestions({}, "computing");
   let duels = rateAll(emptyDuels(), first, "nailed", 1);
-  duels = withRating(duels, first[1].id, "shaky", new Date(2026, 11, 1));
-  duels = withRating(duels, first[4].id, "shaky", new Date(2026, 11, 1));
+  duels = withRating(duels, first[1].id, "shaky", "", new Date(2026, 11, 1));
+  duels = withRating(duels, first[4].id, "shaky", "", new Date(2026, 11, 1));
   const second = pickQuestions(duels.ratings, "computing");
   assert.deepEqual(ids(second.filter((question) => question.isBack)).sort(), [first[1].id, first[4].id].sort());
   assert.ok(!ids(second).includes(first[0].id), "ones that went well make room for new ones");
@@ -64,8 +65,8 @@ test("only the first finished duel each day pays", () => {
 });
 
 test("duels from two devices, or a guest and an account, are combined", () => {
-  const phone = withDuelDone(withRating(emptyDuels(), "mistake", "shaky", new Date(2026, 11, 1)), "2026-12-01");
-  const laptop = withDuelDone(withRating(emptyDuels(), "mistake", "nailed", new Date(2026, 11, 2)), "2026-12-02");
+  const phone = withDuelDone(withRating(emptyDuels(), "mistake", "shaky", "", new Date(2026, 11, 1)), "2026-12-01");
+  const laptop = withDuelDone(withRating(emptyDuels(), "mistake", "nailed", "", new Date(2026, 11, 2)), "2026-12-02");
   assert.deepEqual(mergeProgress({ duels: emptyDuels() }, { duels: phone }, { duels: laptop }).duels.days.sort(), ["2026-12-01", "2026-12-02"]);
   const merged = mergeDuels(laptop, phone);
   assert.equal(merged.ratings.mistake.rating, "nailed");
@@ -80,4 +81,18 @@ test("a duel uses the company's name when it's for an application", () => {
   assert.ok(!bossFor("practice", "interview").name.includes("undefined"));
   assert.equal(mainField([{ fieldId: "law" }, { fieldId: "law" }, { fieldId: "arts" }, {}]), "law");
   assert.equal(mainField([]), null);
+});
+
+test("a few words, or nothing, only counts as shaky", () => {
+  assert.equal(isFullAnswer(""), false);
+  assert.equal(isFullAnswer("I worked hard"), false);
+  assert.equal(isFullAnswer("I led a team of four and we shipped it early."), true);
+  assert.equal(isFullAnswer("頑".repeat(60)), true, "languages without spaces");
+});
+
+test("the newest answer is saved to compare with next time, and a blank one doesn't erase it", () => {
+  const once = withRating(emptyDuels(), "mistake", "shaky", "  I forgot a deadline.  ");
+  assert.equal(once.ratings.mistake.answer, "I forgot a deadline.");
+  assert.equal(withRating(once, "mistake", "shaky", " ").ratings.mistake.answer, "I forgot a deadline.");
+  assert.equal(withRating(once, "mistake", "okay", "Better").ratings.mistake.answer, "Better");
 });

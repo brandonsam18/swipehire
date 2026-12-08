@@ -1,12 +1,16 @@
-// Practice duels: a boss asks interview questions, the player answers out loud and
-// rates each answer, and better answers hit harder. Saved as { days, ratings }:
+// Practice duels: a boss asks interview questions, the player types answers and
+// rates each one, and better answers hit harder. Saved as { days, ratings }:
 // `days` are the days a duel was finished (each pays DUEL_REWARD once, win or lose,
 // so there's no reason to inflate a rating), and `ratings` holds the latest
-// { rating, at } for each question.
+// { rating, at, answer } for each question (ones from before typing have no answer).
 import { questionsFor } from "./duel-questions.js";
 
 export const DUEL_LENGTH = 5;
-export const ANSWER_SECONDS = 60;
+export const ANSWER_SECONDS = 120;
+export const MAX_ANSWER_LENGTH = 1500;
+// Shorter answers count as shaky. Languages written without spaces go by length.
+export const MIN_WORDS = 10;
+const MIN_LENGTH_WITHOUT_SPACES = 60;
 export const DUEL_REWARD = { xp: 50, coins: 10 };
 // Five "okay" answers are just enough to win.
 export const RATINGS = [
@@ -56,8 +60,15 @@ export function duelHealth(ratingIds) {
   return Math.max(ratingIds.length < DUEL_LENGTH ? LAST_STAND_HEALTH : 0, FULL_HEALTH - damage);
 }
 
-export function withRating(duels, questionId, rating, now = new Date()) {
-  return { ...duels, ratings: { ...duels.ratings, [questionId]: { rating, at: now.toISOString() } } };
+/** Whether an answer is long enough to be rated better than shaky. */
+export function isFullAnswer(answer) {
+  return answer.trim().split(/\s+/).length >= MIN_WORDS || answer.trim().length >= MIN_LENGTH_WITHOUT_SPACES;
+}
+
+/** With a question's newest rating and answer. A blank answer keeps the last one. */
+export function withRating(duels, questionId, rating, answer, now = new Date()) {
+  const kept = answer.trim().slice(0, MAX_ANSWER_LENGTH) || (duels.ratings[questionId]?.answer ?? "");
+  return { ...duels, ratings: { ...duels.ratings, [questionId]: { rating, at: now.toISOString(), answer: kept } } };
 }
 
 /** With today's duel finished; `today` is a "YYYY-MM-DD" day. */

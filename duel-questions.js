@@ -2,7 +2,7 @@
 // own answer. Ids are saved with the player's ratings, so they never change.
 
 const GENERAL = [
-  { id: "about-you", text: "Tell me about yourself.", tip: "About a minute: who you are, one thing you've done, and why you're here." },
+  { id: "about-you", text: "Tell me about yourself.", tip: "A few sentences: who you are, one thing you've done, and why you're here." },
   { id: "why-company", text: "Why do you want to work at {company}?", anyCompany: "Why do you want to work here? (Pick a company you'd love.)", tip: "Name something specific about them, then connect it to you." },
   { id: "challenge", text: "Tell me about a challenge you overcame.", tip: "Spend most of it on what you did, and end with the result." },
   { id: "teamwork", text: "Tell me about a time you worked on a team.", tip: "Say “I” for your part, not only “we”." },
@@ -32,7 +32,7 @@ const BY_FIELD = {
     { id: "engineering-tradeoff", text: "Tell me about a time you balanced cost against quality.", tip: "Name both options and how you decided." },
   ],
   business: [
-    { id: "business-market", text: "How many cups of coffee are sold on your campus each day?", tip: "Break it into steps out loud. The method matters more than the number." },
+    { id: "business-market", text: "How many cups of coffee are sold on your campus each day?", tip: "Write out your steps. The method matters more than the number." },
     { id: "business-numbers", text: "Tell me about a time you used numbers to make a decision.", tip: "Say what the numbers showed and what you did about it." },
     { id: "business-news", text: "Tell me about a business story you've been following.", tip: "Give a short summary, then your own opinion." },
     { id: "business-profit", text: "A store's sales are up, but its profit is down. Why might that be?", tip: "Split it up: costs, discounts, and which products are selling." },
@@ -62,7 +62,7 @@ const BY_FIELD = {
     { id: "science-careful", text: "How do you keep your records and results reliable?", tip: "Mention notes, repeats, and controls, with an example." },
   ],
   education: [
-    { id: "education-explain", text: "Teach me something in one minute.", tip: "One idea, one example, and a quick check that I got it." },
+    { id: "education-explain", text: "Teach me something in a few sentences.", tip: "One idea, one example, and a quick check that I got it." },
     { id: "education-quiet", text: "A student never takes part. What do you do?", tip: "Start by finding out why, one on one." },
     { id: "education-disrupt", text: "A student keeps disrupting the class. What do you do?", tip: "Stay calm, act early, and talk privately." },
     { id: "education-why", text: "Why do you want to work in education?", tip: "Use a real moment with a student or teacher." },

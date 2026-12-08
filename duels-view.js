@@ -1,10 +1,10 @@
-// The practice duel panel: an intro, then for each question think, answer out
-// loud against the timer, and rate it, then the results. Nothing is recorded.
+// The practice duel panel: an intro, then for each question think, type an
+// answer against the timer, and rate it, then the results.
 import { activity, saveActivity } from "./activity.js";
 import { bossFor } from "./bosses.js";
 import { burstConfetti } from "./celebrate.js";
 import { setTextWithCoins } from "./coin-icon.js";
-import { ANSWER_SECONDS, DUEL_LENGTH, DUEL_REWARD, RATINGS, duelHealth, pickQuestions, questionText, ratingById, withDuelDone, withRating } from "./duels.js";
+import { ANSWER_SECONDS, DUEL_LENGTH, DUEL_REWARD, MAX_ANSWER_LENGTH, MIN_WORDS, RATINGS, duelHealth, isFullAnswer, pickQuestions, questionText, ratingById, withDuelDone, withRating } from "./duels.js";
 import { dayKey } from "./game.js";
 
 const TICK_MS = 200;
@@ -15,7 +15,7 @@ const bossIcon = document.getElementById("duel-boss-icon");
 const stage = document.getElementById("duel-stage");
 
 let onFinished = () => {};
-// The duel on screen: { opponent, boss, questions, ratings, finished }.
+// The duel on screen: { opponent, boss, questions, ratings, answers, finished }.
 let duel = null;
 let timer = null;
 
@@ -37,6 +37,7 @@ function createButton(text, className, onClick) {
 function showStep(...elements) {
   clearInterval(timer);
   stage.replaceChildren(...elements);
+  dialog.classList.toggle("typing", Boolean(stage.querySelector(".duel-answer")));
   dialog.scrollTop = 0;
   (stage.querySelector(".applied-button") ?? stage.querySelector("button")).focus({ preventScroll: true });
 }
@@ -61,8 +62,8 @@ function createQuestion() {
 
 function showIntro() {
   showStep(
-    createElement("p", "duel-text", `${DUEL_LENGTH} interview questions, ${ANSWER_SECONDS} seconds each. Answer out loud, then rate yourself: better answers hit harder.`),
-    createElement("p", "answers-warning", "SwipeHire doesn't listen or record. Be honest: the reward is the same win or lose, and shaky questions come back next time."),
+    createElement("p", "duel-text", `${DUEL_LENGTH} interview questions, ${ANSWER_SECONDS / 60} minutes each. Type your answer, then rate it: better answers hit harder.`),
+    createElement("p", "answers-warning", "Be honest: the reward is the same win or lose, and shaky questions come back next time. Your answers are saved, and only you can see them."),
     createButton("⚔️ Start duel", "button applied-button duel-main", showQuestion),
   );
 }
@@ -71,46 +72,76 @@ function showQuestion() {
   showStep(
     createQuestion(),
     createElement("p", "duel-text", "Take a moment to think. The clock starts when you do."),
-    createButton("🎤 Start answering", "button applied-button duel-main", showAnswering),
+    createButton("✍️ Start typing", "button applied-button duel-main", showAnswering),
   );
 }
 
+// "1:05"
+function clockText(seconds) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 function showAnswering() {
-  const clock = createElement("p", "duel-clock", String(ANSWER_SECONDS));
+  const answer = createElement("textarea", "answer-text duel-answer");
+  answer.rows = 6;
+  answer.maxLength = MAX_ANSWER_LENGTH;
+  answer.placeholder = "Type your answer…";
+  answer.setAttribute("aria-label", "Your answer");
+  const clock = createElement("p", "duel-clock", clockText(ANSWER_SECONDS));
   clock.setAttribute("role", "timer");
   const bar = createElement("div", "duel-time");
   const fill = createElement("div", "duel-time-fill");
   bar.append(fill);
-  showStep(createQuestion(), clock, bar, createButton("Done answering", "button applied-button duel-main", () => showRating(false)));
+  showStep(createQuestion(), clock, bar, answer, createButton("Done", "button applied-button duel-main", () => showRating(answer.value, false)));
+  // Focused during the tap, so phones open the keyboard.
+  answer.focus();
   const endsAt = Date.now() + ANSWER_SECONDS * 1000;
   timer = setInterval(() => {
     const left = (endsAt - Date.now()) / 1000;
     if (left <= 0) {
-      showRating(true);
+      showRating(answer.value, true);
       return;
     }
-    clock.textContent = String(Math.ceil(left));
+    clock.textContent = clockText(Math.ceil(left));
     clock.classList.toggle("hurry", left <= HURRY_SECONDS);
     fill.style.width = `${(left / ANSWER_SECONDS) * 100}%`;
   }, TICK_MS);
 }
 
-function showRating(timeIsUp) {
+function createWritten(label, text) {
+  const box = createElement("div", "duel-written");
+  box.append(createElement("p", "duel-count", label), createElement("p", "duel-written-text", text));
+  return box;
+}
+
+function showRating(answer, timeIsUp) {
+  const question = duel.questions[duel.ratings.length];
+  const isFull = isFullAnswer(answer);
+  const lastAnswer = question.isBack ? activity.duels.ratings[question.id].answer : "";
   const buttons = createElement("div", "duel-ratings");
   for (const { id, icon, name, damage } of RATINGS) {
-    const button = createButton("", "button button-secondary duel-rating", () => rate(id));
+    const button = createButton("", "button button-secondary duel-rating", () => rate(id, answer));
+    button.disabled = !isFull && id !== "shaky";
     button.append(createElement("span", "duel-rating-icon", icon), createElement("span", "", name), createElement("span", "duel-rating-damage", `−${damage} ❤️`));
     buttons.append(button);
   }
-  const heading = createElement("p", "duel-text duel-how", timeIsUp ? "⏰ Time's up! How did it go?" : "How did it go?");
+  const heading = createElement("p", "duel-text duel-how", `${timeIsUp ? "⏰ Time's up! " : ""}${isFull ? "How did it go?" : `Under ${MIN_WORDS} words counts as Shaky.`}`);
   // Read out by screen readers, and keeps Enter from rating by accident.
   heading.tabIndex = -1;
-  showStep(createQuestion(), createElement("p", "duel-tip", `💡 ${duel.questions[duel.ratings.length].tip}`), heading, buttons);
+  showStep(
+    createQuestion(),
+    ...(answer.trim() ? [createWritten("Your answer", answer.trim())] : []),
+    ...(lastAnswer ? [createWritten("Last time", lastAnswer)] : []),
+    createElement("p", "duel-tip", `💡 ${question.tip}`),
+    heading,
+    buttons,
+  );
   heading.focus({ preventScroll: true });
 }
 
-function rate(ratingId) {
-  activity.duels = withRating(activity.duels, duel.questions[duel.ratings.length].id, ratingId);
+function rate(ratingId, answer) {
+  activity.duels = withRating(activity.duels, duel.questions[duel.ratings.length].id, ratingId, answer);
+  duel.answers.push(answer.trim());
   duel.ratings.push(ratingId);
   if (duel.ratings.length < DUEL_LENGTH) {
     saveActivity();
@@ -135,7 +166,9 @@ function showResults() {
   duel.questions.forEach((question, index) => {
     const { icon, name } = ratingById(duel.ratings[index]);
     const item = createElement("li");
-    item.append(createElement("span", "", questionText(question, duel.opponent?.company)), createElement("strong", "", `${icon} ${name}`));
+    const text = createElement("div", "duel-result-text");
+    text.append(createElement("span", "", questionText(question, duel.opponent?.company)), createElement("span", "duel-written-text", duel.answers[index] || "No answer"));
+    item.append(text, createElement("strong", "", `${icon} ${name}`));
     list.append(item);
   });
   const reward = createElement("p", "duel-text");
@@ -161,7 +194,7 @@ function startDuel(opponent) {
   if (duel?.finished) onFinished();
   const id = opponent.postingId ?? `practice ${Math.random()}`;
   const boss = bossFor(id, "interview", opponent.company);
-  duel = { opponent, boss, questions: pickQuestions(activity.duels.ratings, opponent.fieldId), ratings: [], finished: false };
+  duel = { opponent, boss, questions: pickQuestions(activity.duels.ratings, opponent.fieldId), ratings: [], answers: [], finished: false };
   bossIcon.textContent = boss.icon;
   document.getElementById("duel-boss-name").textContent = boss.name;
   showHealth();
@@ -178,10 +211,22 @@ export function openDuel(opponent) {
   startDuel(opponent);
 }
 
+// Closing in the middle of typing would lose the answer, so it asks first.
+function mayClose() {
+  const typed = stage.querySelector(".duel-answer")?.value.trim();
+  return !typed || window.confirm("Leave this duel? The answer you're typing won't be saved.");
+}
+
 /** Wires up the panel. `finished()` runs once a finished duel's panel closes, to update XP and coins. */
 export function setUpDuels({ finished }) {
   onFinished = finished;
-  document.getElementById("duel-close").addEventListener("click", () => dialog.close());
+  document.getElementById("duel-close").addEventListener("click", () => {
+    if (mayClose()) dialog.close();
+  });
+  // The Escape key, or the back gesture on Android.
+  dialog.addEventListener("cancel", (event) => {
+    if (!mayClose()) event.preventDefault();
+  });
   dialog.addEventListener("close", () => {
     // This arrives a moment after closing, when another duel may already be open.
     if (dialog.open) return;
