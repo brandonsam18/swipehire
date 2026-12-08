@@ -56,7 +56,7 @@ import { itemById } from "./items.js";
 import { createJobDetailsButton, openJobDetails, setUpJobDetails } from "./job-details-view.js";
 import { METRO_AREAS, STATE_NAMES, isRemoteUs, metroIdOf, stateCodeOf } from "./locations.js";
 import { guessCompanyDomain, logoUrl } from "./logos.js";
-import { canGhost, followUpNudges, withFollowUp, withRemindersOff, withSnooze } from "./nudges.js";
+import { canGhost, followUpNudges, ghostable, withFollowUp, withRemindersOff, withSnooze } from "./nudges.js";
 import { openOwnPosting, setUpOwnPostings } from "./own-postings-view.js";
 import { OWN_SOURCE, ownPosting, similarPostings } from "./own-postings.js";
 import { cachePostings, readCachedPostings } from "./postings-cache.js";
@@ -77,7 +77,8 @@ import { openShop, renderShop, setUpShop } from "./shop-view.js";
 import { COINS, STREAK_FREEZE, applicationCoins, daysToFreeze, titleName, walletState } from "./shop.js";
 import { skillDays, skillGaps } from "./skill-gaps.js";
 import { createSkillsCard, setUpSkillGaps } from "./skill-gaps-view.js";
-import { renderStats } from "./stats-view.js";
+import { STATS_SECTIONS, hasNews, sectionNews } from "./stats-sections.js";
+import { renderCollection, renderImprove, renderProgress, renderSectionButtons } from "./stats-view.js";
 import { computeStats } from "./stats.js";
 import { applyPalette, setUpThemeToggle } from "./theme.js";
 import { setUpTips, startQuietTime } from "./tips-view.js";
@@ -114,6 +115,9 @@ const STORAGE_KEYS = {
   // The short tour and one-time tips shown in this browser (see tips.js).
   helpSeen: "helpSeen",
   sortMode: "sortMode",
+  // The open Stats section, and what the player has seen in each (see stats-sections.js).
+  statsSection: "statsSection",
+  statsSeen: "statsSeen",
 };
 // Lets the welcome screen fade out before the tour begins.
 const TOUR_START_DELAY_MS = 450;
@@ -207,6 +211,8 @@ let showingArrived = false;
 const VIEW_MODES = ["discover", "browse", "stats", "friends"];
 const savedViewMode = loadJson(STORAGE_KEYS.viewMode, "discover");
 let viewMode = VIEW_MODES.includes(savedViewMode) ? savedViewMode : "discover";
+const savedStatsSection = loadJson(STORAGE_KEYS.statsSection, null);
+let statsSection = STATS_SECTIONS.some(({ id }) => id === savedStatsSection) ? savedStatsSection : "progress";
 let statusFilter = "all";
 // "newest" or "best" (Best matches, from the player's resume).
 let sortMode = loadJson(STORAGE_KEYS.sortMode, "newest") === "best" ? "best" : "newest";
@@ -874,15 +880,36 @@ function currentStats() {
 function renderCurrentStats() {
   if (!progress) return;
   const stats = currentStats();
-  document.getElementById("recap-button").hidden = stats.total === 0;
-  renderStats(stats, progress, {
-    bossesBeaten: beatenBosses(appliedPostings).length,
-    resumes: versionStats(Object.values(appliedPostings), activity.resume),
-    openVersions: openResumeVersions,
-    questMap: createQuestMap(Object.values(appliedPostings), { openIn: openInPlace, explore: explorePlace, isLoaded: () => postingsLoaded }),
-    skillsCard: createSkillsCard(),
-    albumCard: createAlbumCard(),
+  const applications = Object.values(appliedPostings);
+  const resumes = versionStats(applications, activity.resume);
+  const news = sectionNews({
+    places: [...applicationsByPlace(applications).keys()],
+    ghostableIds: ghostable(appliedPostings).map(({ postingId }) => postingId),
+    versions: resumes.versions,
   });
+  const seen = { ...loadJson(STORAGE_KEYS.statsSeen, {}), [statsSection]: news[statsSection] };
+  saveJson(STORAGE_KEYS.statsSeen, seen);
+  const withNews = STATS_SECTIONS.map(({ id }) => id).filter((id) => hasNews(news, seen, id));
+  renderSectionButtons(statsSection, withNews, chooseStatsSection);
+  document.getElementById("stats-toolbar").hidden = statsSection !== "progress";
+  document.getElementById("recap-button").hidden = stats.total === 0;
+
+  // Only the open section is made, so a state's fog clears when the map is really on screen.
+  if (statsSection === "collection") {
+    renderCollection(createQuestMap(applications, { openIn: openInPlace, explore: explorePlace, isLoaded: () => postingsLoaded }), createAlbumCard());
+  } else if (statsSection === "improve") {
+    renderImprove(stats, { skillsCard: createSkillsCard(), resumes, openVersions: openResumeVersions });
+  } else {
+    renderProgress(stats, progress, beatenBosses(appliedPostings).length);
+  }
+}
+
+function chooseStatsSection(sectionId) {
+  statsSection = sectionId;
+  saveJson(STORAGE_KEYS.statsSection, sectionId);
+  renderCurrentStats();
+  // Redrawing replaced the button that was pressed.
+  document.querySelector("#stats-sections [aria-pressed='true']").focus({ preventScroll: true });
 }
 
 const locationFilterFor = (place) => (place === REMOTE ? "remote" : `state:${place}`);

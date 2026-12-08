@@ -1,8 +1,10 @@
-// The Stats tab: headline numbers, applications per week, the pipeline, which
-// fields respond, and a few quick facts. Everything uses the theme's accent
-// color, drawn with plain elements so it works in every theme and on phones.
+// The Stats tab, in three sections. Progress has headline numbers, applications per
+// week, the pipeline, and quick facts; Collection and Improve mostly hold cards made
+// elsewhere. Everything uses the theme's accent color, drawn with plain elements
+// so it works in every theme and on phones.
 import { fieldById } from "./fields.js";
 import { ENOUGH_TO_TELL } from "./resume-versions.js";
+import { STATS_SECTIONS } from "./stats-sections.js";
 
 const statsContent = document.getElementById("stats-content");
 
@@ -138,14 +140,26 @@ function createResumeCard({ versions, untagged }, total, openVersions) {
   return [card];
 }
 
-/**
- * Draws the Stats tab from computeStats() and the player's streaks.
- * @param resumes versionStats(), with `openVersions()` to edit the versions
- * @param questMap the quest map card
- * @param skillsCard the skill gaps card
- * @param albumCard the card that opens the rejection cards
- */
-export function renderStats(stats, { currentStreak, bestStreak }, { bossesBeaten, resumes, openVersions, questMap, skillsCard, albumCard }) {
+/** The buttons that switch sections, with a dot on those in `withNews`. */
+export function renderSectionButtons(current, withNews, choose) {
+  document.getElementById("stats-sections").replaceChildren(
+    ...STATS_SECTIONS.map(({ id, name }) => {
+      const button = createElement("button", "stats-section-button", name);
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(id === current));
+      if (withNews.includes(id)) {
+        const dot = createElement("span", "news-dot");
+        dot.append(createElement("span", "visually-hidden", " (something new)"));
+        button.append(dot);
+      }
+      button.addEventListener("click", () => choose(id));
+      return button;
+    }),
+  );
+}
+
+/** The Progress section, from computeStats() and the player's streaks. */
+export function renderProgress(stats, { currentStreak, bestStreak }, bossesBeaten) {
   if (stats.total === 0) {
     const empty = createElement("div", "stats-empty");
     empty.append(
@@ -153,7 +167,7 @@ export function renderStats(stats, { currentStreak, bestStreak }, { bossesBeaten
       createElement("p", "deck-empty-title", "Apply to a few internships to see your stats"),
       createElement("p", "deck-empty-text", "Swipe up in Discover when you apply. Your weekly progress, response rate, and pipeline will show up here."),
     );
-    statsContent.replaceChildren(empty, questMap, skillsCard);
+    statsContent.replaceChildren(empty);
     return;
   }
 
@@ -174,14 +188,6 @@ export function renderStats(stats, { currentStreak, bestStreak }, { bossesBeaten
   pipeline.append(pipelineList);
   if (stats.rejections) pipeline.append(createElement("p", "stats-card-subtitle", `Plus ${stats.rejections} rejection${stats.rejections === 1 ? "" : "s"}: every no counts as hearing back.`));
 
-  const fields = createCard("Fields that respond", "Applications per field, and the share that heard back.");
-  const fieldList = createElement("ul", "meter-list");
-  for (const field of stats.fields) {
-    const info = fieldById(field.fieldId);
-    fieldList.append(createMeterRow(`${info.emoji} ${info.name}`, field.percent, `${field.applied} applied · ${field.percent}% heard back`));
-  }
-  fields.append(fieldList);
-
   const facts = createCard("Quick facts");
   const factTiles = createElement("div", "stat-tiles");
   factTiles.append(
@@ -193,5 +199,29 @@ export function renderStats(stats, { currentStreak, bestStreak }, { bossesBeaten
   );
   facts.append(factTiles);
 
-  statsContent.replaceChildren(tiles, questMap, skillsCard, createWeeklyChart(stats.weeks), pipeline, albumCard, ...createResumeCard(resumes, stats.total, openVersions), fields, facts);
+  statsContent.replaceChildren(tiles, createWeeklyChart(stats.weeks), pipeline, facts);
+}
+
+export function renderCollection(questMap, albumCard) {
+  statsContent.replaceChildren(questMap, albumCard);
+}
+
+function createFieldsCard(stats) {
+  if (stats.total === 0) return [];
+  const fields = createCard("Fields that respond", "Applications per field, and the share that heard back.");
+  const fieldList = createElement("ul", "meter-list");
+  for (const field of stats.fields) {
+    const info = fieldById(field.fieldId);
+    fieldList.append(createMeterRow(`${info.emoji} ${info.name}`, field.percent, `${field.applied} applied · ${field.percent}% heard back`));
+  }
+  fields.append(fieldList);
+  return [fields];
+}
+
+/**
+ * The Improve section.
+ * @param resumes versionStats(), with `openVersions()` to edit the versions
+ */
+export function renderImprove(stats, { skillsCard, resumes, openVersions }) {
+  statsContent.replaceChildren(skillsCard, ...createResumeCard(resumes, stats.total, openVersions), ...createFieldsCard(stats));
 }
