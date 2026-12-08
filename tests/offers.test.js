@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { upcomingEvents } from "../application-details.js";
-import { compareOffers, currentOffers, describeTotal, hasOfferDetails, offerOf, payDifference, readNumber, totalPay } from "../offers.js";
+import { compareOffers, currentOffers, describeTotal, hasOfferDetails, offerFields, offerOf, payDifference, readNumber, totalPay, weeklyPay } from "../offers.js";
 
 const ACORN = { pay: "30", hours: "40", weeks: "12", housing: "3,000", location: "Chicago, IL", start: "2027-05-24", answerBy: "2026-12-18" };
 const BISCUIT = { pay: "$34.50", hours: "40", weeks: "10" };
@@ -25,11 +25,37 @@ test("without pay, hours, or weeks there's no total, and it says what's missing"
   assert.equal(describeTotal({ hours: "40" }).detail, "Add pay and weeks to see this");
 });
 
+const MONTHLY = { paid: "month", monthly: "6,000", hours: "40", weeks: "12" };
+const FLAT = { paid: "flat", flat: "5000", hours: "40", housing: "1000" };
+
+test("monthly pay counts a month as 52/12 weeks, and a flat amount is the total, plus housing", () => {
+  assert.equal(totalPay(MONTHLY), 16615);
+  assert.equal(describeTotal(MONTHLY).detail, "$6,000 a month for 12 weeks (about 2.8 months)");
+  assert.equal(totalPay({ ...MONTHLY, weeks: "52" }), 72000, "a year is 12 months");
+  assert.equal(totalPay(FLAT), 6000);
+  assert.deepEqual(describeTotal(FLAT), { amount: "$6,000", detail: "$5,000 flat + $1,000 housing" });
+  assert.equal(describeTotal({ paid: "month" }).detail, "Add pay and weeks to see this");
+});
+
+test("offers that pay differently are compared by total and by week", () => {
+  assert.deepEqual([ACORN, MONTHLY, { ...FLAT, weeks: "10" }, FLAT].map(weeklyPay), [1200, 1385, 500, null]);
+  const rows = compareOffers([ACORN, MONTHLY]);
+  assert.equal(rows[0].better, 0);
+  assert.equal(rowNamed(rows, "Pay per week").better, 1);
+  assert.equal(payDifference([ACORN, MONTHLY], ["Acorn", "Moose"]), "Acorn pays about $785 more in total.");
+  assert.equal(rowNamed(compareOffers([MONTHLY, FLAT]), "Hours a week"), undefined);
+});
+
+test("the form asks only for what each kind of pay needs", () => {
+  const asks = (offer) => offerFields(offer).map((field) => field.id).filter((id) => ["pay", "monthly", "flat", "hours"].includes(id));
+  assert.deepEqual([{}, MONTHLY, FLAT].map(asks), [["pay", "hours"], ["monthly"], ["flat"]]);
+});
+
 test("total pay comes first, and only higher money is marked", () => {
   const rows = compareOffers([ACORN, BISCUIT]);
   assert.equal(rows[0].label, "Total pay");
   assert.equal(rows[0].better, 0);
-  assert.equal(rowNamed(rows, "Pay per hour").better, 1);
+  assert.equal(rowNamed(rows, "Pay per week").better, 1);
   assert.equal(rowNamed(rows, "Housing money").better, null, "the other offer's housing isn't known");
   assert.equal(rowNamed(rows, "Weeks").better, null);
   assert.deepEqual(rowNamed(rows, "Starts").cells.map((cell) => cell.text), ["May 24, 2027", ""]);
@@ -42,11 +68,12 @@ test("the difference in total pay names the higher offer, or says they're equal"
 });
 
 test("hours and a single location are filled in until the player changes them", () => {
-  assert.deepEqual(offerOf({}, { locations: ["Chicago, IL"] }), { hours: "40", location: "Chicago, IL" });
+  assert.deepEqual(offerOf({}, { locations: ["Chicago, IL"] }), { paid: "hour", hours: "40", location: "Chicago, IL" });
   assert.equal(offerOf({}, { locations: ["Chicago, IL", "Remote"] }).location, "");
   assert.equal(offerOf({ offer: { location: "" } }, { locations: ["Chicago, IL"] }).location, "");
   assert.equal(hasOfferDetails({}), false);
   assert.equal(hasOfferDetails({ offer: { pay: " " } }), false);
+  assert.equal(hasOfferDetails({ offer: { paid: "month" } }), false, "only how it pays was picked");
   assert.equal(hasOfferDetails({ offer: BISCUIT }), true);
 });
 

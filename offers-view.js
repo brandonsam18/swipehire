@@ -1,6 +1,6 @@
 // Offers on screen: the Offer section in an application's Details panel, and
 // the Compare offers panel with two offers side by side (see offers.js).
-import { OFFER_FIELDS, compareOffers, currentOffers, describeTotal, offerOf, payDifference, readNumber } from "./offers.js";
+import { compareOffers, currentOffers, describeTotal, offerFields, offerOf, payDifference, readNumber } from "./offers.js";
 
 const SIDES = [0, 1];
 
@@ -33,6 +33,14 @@ function renderTotal(offer) {
 
 function createField(field, offer, save) {
   const label = createElement("label", "auth-field offer-field");
+  if (field.options) {
+    const select = createElement("select", "event-type");
+    for (const option of field.options) select.append(new Option(option.name, option.id));
+    select.value = offer[field.id];
+    select.addEventListener("change", () => save(field.id, select.value));
+    label.append(createElement("span", "", field.label), select);
+    return label;
+  }
   const input = createElement("input");
   input.type = field.type ?? "text";
   input.value = offer[field.id] ?? "";
@@ -69,10 +77,18 @@ export function renderOfferSection({ postingId, posting, application, changed })
     latest.offer = { ...latest.offer, [fieldId]: value };
     renderTotal(offerOf(latest, posting));
     changed();
+    // Each way of being paid asks for different things.
+    if (fieldId === "paid") {
+      renderFields();
+      fields.querySelector("select").focus();
+    }
   };
-  const offer = offerOf(application(), posting);
-  fields.replaceChildren(...OFFER_FIELDS.map((field) => createField(field, offer, save)));
-  renderTotal(offer);
+  const renderFields = () => {
+    const offer = offerOf(application(), posting);
+    fields.replaceChildren(...offerFields(offer).map((field) => createField(field, offer, save)));
+  };
+  renderFields();
+  renderTotal(offerOf(application(), posting));
   const canCompare = offers.length > 1;
   document.getElementById("offer-compare-button").hidden = !canCompare;
   document.getElementById("offer-compare-hint").hidden = canCompare;
@@ -141,7 +157,7 @@ function renderCompare() {
   const names = chosen.map(({ name, title }) => (sameCompany ? `${name} (${title})` : name));
   const both = chosen.map(({ offer }) => offer);
   picks.replaceChildren(...SIDES.map((side) => createPick(side, offers)));
-  summary.textContent = payDifference(both, names) ?? "Add pay, hours, and weeks to both offers to compare total pay.";
+  summary.textContent = payDifference(both, names) ?? "Finish the pay for both offers to compare total pay.";
   companyNames.replaceChildren(...names.map((name) => createElement("th", "compare-name", name)));
   rows.replaceChildren(...compareOffers(both).map((row) => createRow(row, names)));
 }

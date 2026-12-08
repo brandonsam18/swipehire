@@ -114,7 +114,7 @@ function addStories(applications, now) {
   applications[36].offer = { pay: "31", weeks: "12", housing: "2500", start: OFFER_STARTS[0], answerBy: dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 9)) };
   // A second one, so there's something to compare.
   move(39, "offer");
-  applications[39].offer = { pay: "36", weeks: "10", housing: "0", start: OFFER_STARTS[1], answerBy: dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 12)) };
+  applications[39].offer = { paid: "month", monthly: "6000", weeks: "10", housing: "0", start: OFFER_STARTS[1], answerBy: dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 12)) };
   move(30, "interview", "rejected");
   beat(30, "interview", false);
   move(25, "assessment", "rejected");

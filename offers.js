@@ -4,16 +4,37 @@
 import { currentStage } from "./game.js";
 
 const DEFAULT_HOURS = "40";
+const WEEKS_PER_MONTH = 52 / 12;
 
-export const OFFER_FIELDS = [
-  { id: "pay", label: "Pay per hour ($)", max: 1000, placeholder: "32" },
-  { id: "hours", label: "Hours a week", max: 168, placeholder: "40" },
+// How an offer pays. `rate` is the field that holds the amount, so switching keeps
+// what was typed for each kind, and `needs` is what the total is worked out from.
+// Offers saved before there was a choice are hourly.
+const PAY_KINDS = [
+  { id: "hour", name: "By the hour", rate: "pay", unit: " an hour", needs: ["pay", "hours", "weeks"] },
+  { id: "month", name: "By the month", rate: "monthly", unit: " a month", needs: ["monthly", "weeks"] },
+  { id: "flat", name: "Flat amount", rate: "flat", unit: " flat", needs: ["flat"] },
+];
+
+// Fields with `paid` are only for offers that pay that way.
+const OFFER_FIELDS = [
+  { id: "paid", label: "Paid", options: PAY_KINDS },
+  { id: "pay", label: "Pay per hour ($)", max: 1000, placeholder: "32", paid: "hour" },
+  { id: "monthly", label: "Pay per month ($)", max: 100000, placeholder: "6000", paid: "month" },
+  { id: "flat", label: "Flat amount ($)", max: 1000000, placeholder: "5000", paid: "flat" },
+  { id: "hours", label: "Hours a week", max: 168, placeholder: "40", paid: "hour" },
   { id: "weeks", label: "Number of weeks", max: 104, placeholder: "12" },
   { id: "housing", label: "Total housing ($)", max: 1000000, placeholder: "3000" },
   { id: "location", label: "Location", type: "text", placeholder: "Chicago, IL" },
   { id: "start", label: "Start date", type: "date" },
   { id: "answerBy", label: "Answer by", type: "date" },
 ];
+
+const payKind = (offer) => PAY_KINDS.find((kind) => kind.id === offer.paid) ?? PAY_KINDS[0];
+
+/** The fields to ask about for an offer, given how it pays. */
+export function offerFields(offer) {
+  return OFFER_FIELDS.filter((field) => !field.paid || field.paid === payKind(offer).id);
+}
 
 const dollars = (amount) =>
   amount.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 });
@@ -33,12 +54,12 @@ export function readNumber(text, max) {
 /** An application's offer, with the usual 40 hours and the posting's location (if it has just one) until the player changes them. */
 export function offerOf(application, posting) {
   const location = posting?.locations?.length === 1 ? posting.locations[0] : "";
-  return { hours: DEFAULT_HOURS, location, ...application.offer };
+  return { paid: PAY_KINDS[0].id, hours: DEFAULT_HOURS, location, ...application.offer };
 }
 
 /** Whether the player typed anything about an offer. */
 export function hasOfferDetails(application) {
-  return Object.values(application?.offer ?? {}).some((value) => value.trim());
+  return Object.entries(application?.offer ?? {}).some(([id, value]) => id !== "paid" && value.trim());
 }
 
 function offerNumbers(offer) {
@@ -46,21 +67,48 @@ function offerNumbers(offer) {
   return Object.fromEntries(numbers);
 }
 
-/** Pay for the whole internship before taxes, plus any housing money, or null until pay, hours, and weeks are filled in. */
+/** Pay for the whole internship before taxes, plus any housing money, to the dollar, or null until there's enough to work it out. */
 export function totalPay(offer) {
-  const { pay, hours, weeks, housing } = offerNumbers(offer);
-  return pay === null || hours === null || weeks === null ? null : pay * hours * weeks + (housing ?? 0);
+  const { id, needs } = payKind(offer);
+  const numbers = offerNumbers(offer);
+  if (needs.some((field) => numbers[field] === null)) return null;
+  const { pay, hours, weeks, monthly, flat, housing } = numbers;
+  const earned = { hour: pay * hours * weeks, month: (monthly / WEEKS_PER_MONTH) * weeks, flat }[id];
+  return Math.round(earned + (housing ?? 0));
+}
+
+/** Pay for one week without housing money, to the dollar, so offers that pay differently can be compared, or null. */
+export function weeklyPay(offer) {
+  const { pay, hours, weeks, monthly, flat } = offerNumbers(offer);
+  const { id } = payKind(offer);
+  if (id === "hour") return pay === null || hours === null ? null : Math.round(pay * hours);
+  if (id === "month") return monthly === null ? null : Math.round(monthly / WEEKS_PER_MONTH);
+  return flat === null || !weeks ? null : Math.round(flat / weeks);
+}
+
+// "$30 an hour", "$6,000 a month", or "$5,000 flat", or "" if it isn't filled in.
+function describeRate(offer) {
+  const { rate, unit } = payKind(offer);
+  const amount = offerNumbers(offer)[rate];
+  return amount === null ? "" : `${dollars(amount)}${unit}`;
 }
 
 /** The total and how it's worked out, or what's still needed, as { amount, detail }. */
 export function describeTotal(offer) {
   const total = totalPay(offer);
-  const { pay, hours, weeks, housing } = offerNumbers(offer);
+  const { id, rate, needs } = payKind(offer);
+  const numbers = offerNumbers(offer);
   if (total === null) {
-    const missing = [pay === null && "pay", hours === null && "hours", weeks === null && "weeks"].filter(Boolean);
+    const missing = needs.filter((field) => numbers[field] === null).map((field) => (field === rate ? "pay" : field));
     return { amount: "", detail: `Add ${missing.join(" and ")} to see this` };
   }
-  return { amount: dollars(total), detail: `${dollars(pay)} × ${hours} hours × ${weeks} weeks${housing ? ` + ${dollars(housing)} housing` : ""}` };
+  const { hours, weeks, housing } = numbers;
+  const earned = {
+    hour: `${dollars(numbers[rate])} × ${hours} hours × ${weeks} weeks`,
+    month: `${describeRate(offer)} for ${weeks} weeks (about ${Number((weeks / WEEKS_PER_MONTH).toFixed(1))} months)`,
+    flat: describeRate(offer),
+  }[id];
+  return { amount: dollars(total), detail: `${earned}${housing ? ` + ${dollars(housing)} housing` : ""}` };
 }
 
 /** Applications with an offer right now, newest offer first, as { postingId, application }. */
@@ -87,15 +135,26 @@ export function compareOffers(offers) {
   const row = (label, id, format) => ({ label, cells: offers.map((offer, side) => ({ text: format(offer[id], numbers[side][id]) })), better: null });
   const moneyRow = (label, id) => ({ ...row(label, id, (_, number) => (number === null ? "" : dollars(number))), better: higher(numbers.map((side) => side[id])) });
   const numberRow = (label, id) => row(label, id, (_, number) => (number === null ? "" : String(number)));
+  // Only hourly offers are asked about hours.
+  const hourly = offers.map((offer) => payKind(offer).id === "hour");
+  const hoursRow = numberRow("Hours a week", "hours");
+  hoursRow.cells = hoursRow.cells.map((cell, side) => (hourly[side] ? cell : { text: "Not paid by the hour" }));
   return [
     {
       label: "Total pay",
       cells: offers.map(describeTotal).map(({ amount, detail }) => ({ text: amount, detail })),
       better: higher(offers.map(totalPay)),
     },
-    moneyRow("Pay per hour", "pay"),
+    {
+      label: "Pay per week",
+      cells: offers.map((offer) => {
+        const weekly = weeklyPay(offer);
+        return { text: weekly === null ? "" : dollars(weekly), detail: describeRate(offer) };
+      }),
+      better: higher(offers.map(weeklyPay)),
+    },
     moneyRow("Housing money", "housing"),
-    numberRow("Hours a week", "hours"),
+    ...(hourly.includes(true) ? [hoursRow] : []),
     numberRow("Weeks", "weeks"),
     row("Location", "location", (text) => text?.trim() ?? ""),
     row("Starts", "start", formatDate),
@@ -103,10 +162,11 @@ export function compareOffers(offers) {
   ];
 }
 
-/** "Acme pays $2,400 more in total.", or null until both totals are known. */
+/** "Acme pays $2,400 more in total.", or null until both totals are known. Monthly pay makes it "about". */
 export function payDifference(offers, names) {
   const totals = offers.map(totalPay);
   if (totals.includes(null)) return null;
   const better = higher(totals);
-  return better === null ? "Both pay the same in total." : `${names[better]} pays ${dollars(Math.abs(totals[0] - totals[1]))} more in total.`;
+  const about = offers.some((offer) => payKind(offer).id === "month") ? "about " : "";
+  return better === null ? `Both pay ${about}the same in total.` : `${names[better]} pays ${about}${dollars(Math.abs(totals[0] - totals[1]))} more in total.`;
 }

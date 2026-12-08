@@ -201,6 +201,16 @@ test("two offers show side by side with total pay on top, and last after a reloa
   const compare = page.locator("#compare-dialog");
   await expect(compare).toContainText(`${first.company_name} pays $400 more in total.`);
   await expect(compare.locator(".compare-row").first()).toContainText("$14,400");
+
+  // Monthly: $6,000 x 12 / 52 x 10 weeks. Flat: the amount itself.
+  await page.getByRole("button", { name: "Edit the second offer" }).click();
+  await dialog.getByLabel("Paid").selectOption("By the month");
+  await dialog.getByLabel("Pay per month").fill("6000");
+  await expect(dialog.locator("#offer-total")).toContainText("$13,846");
+  await dialog.getByLabel("Paid").selectOption("Flat amount");
+  await dialog.getByLabel("Flat amount ($)").fill("15000");
+  await dialog.getByRole("button", { name: "Compare offers" }).click();
+  await expect(compare).toContainText("pays $600 more in total.");
   const extra = await compare.evaluate((element) => element.scrollWidth - element.clientWidth);
   expect(extra, "pixels the panel is too wide").toBeLessThanOrEqual(0);
 });
