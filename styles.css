@@ -2101,6 +2101,145 @@ kbd {
   margin-top: 12px;
 }
 
+/* Quest map */
+
+.quest-map {
+  display: grid;
+  grid-template-columns: repeat(11, 1fr);
+  gap: 4px;
+  max-width: 560px;
+  margin: 14px auto;
+}
+
+.map-tile {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.glow-0 {
+  background: var(--surface-muted);
+  color: var(--muted);
+}
+
+.glow-1 {
+  background: var(--accent-soft);
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.glow-2 {
+  background: color-mix(in srgb, var(--accent) 45%, var(--accent-soft));
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.glow-3 {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+
+.map-tile:hover {
+  filter: brightness(1.1);
+}
+
+.map-tile[aria-pressed="true"] {
+  outline: 3px solid var(--text);
+  outline-offset: 1px;
+}
+
+.map-tile.clearing {
+  animation: fog-clear 1.2s ease-out 0.3s backwards;
+}
+
+@keyframes fog-clear {
+  0% {
+    filter: grayscale(1) blur(5px);
+    opacity: 0.4;
+    transform: scale(0.8);
+  }
+
+  60% {
+    filter: none;
+    opacity: 1;
+    transform: scale(1.35);
+  }
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.map-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.map-place:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+
+.map-place p {
+  margin: 0;
+}
+
+.map-place .button {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.map-place-name {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.map-region {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* Uses the card's padding on phones, so the squares are big enough to tap. */
+@media (max-width: 640px) {
+  .quest-map {
+    gap: 2px;
+    margin-inline: -14px;
+  }
+
+  .map-tile {
+    border-radius: 6px;
+    font-size: 0.7rem;
+  }
+}
+
 /* Practice duels */
 
 .duel-dialog {

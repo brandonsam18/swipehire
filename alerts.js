@@ -10,6 +10,8 @@ import { ROLES } from "./roles.js";
 export const MAX_ALERTS = 5;
 const ANY = "all";
 const FILTERS = ["field", "role", "location", "degree", "term"];
+/** A search that matches every internship. */
+export const EMPTY_SEARCH = { query: "", ...Object.fromEntries(FILTERS.map((filter) => [filter, ANY])) };
 
 /** Whether a posting fits a search: { query, field, role, location, degree, term }, with "all" for any. */
 export function matchesSearch(posting, search) {

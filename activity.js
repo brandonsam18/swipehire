@@ -36,7 +36,7 @@ function emptySeen() {
   return { level: 1, seenAchievementIds: [] };
 }
 
-// Each store maps posting id -> what happened. Applications are { at, fresh, roleIds, metroIds };
+// Each store maps posting id -> what happened. Applications are { at, fresh, roleIds, metroIds, places };
 // saves and passes are ISO dates. The store objects are never replaced, only refilled.
 // The wallet holds purchases, opened chests, used streak freezes, and equipped items (see shop.js).
 // Answers are the application helper's saved basics and question-and-answer pairs (see answers.js).

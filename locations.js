@@ -21,6 +21,7 @@ const CITY_ALIASES = {
   SF: "CA",
   "South SF": "CA",
   LA: "CA",
+  "Washington, D.C.": "DC",
 };
 
 export const METRO_AREAS = [
@@ -92,7 +93,7 @@ export const METRO_AREAS = [
     id: "dc",
     name: "Washington, DC area",
     places: [
-      "Washington, DC", "Arlington, VA", "Alexandria, VA", "McLean, VA", "Reston, VA",
+      "Washington, DC", "Washington, D.C.", "Arlington, VA", "Alexandria, VA", "McLean, VA", "Reston, VA",
       "Herndon, VA", "Tysons, VA", "Chantilly, VA", "Fairfax, VA", "Bethesda, MD", "Rockville, MD",
     ],
   },

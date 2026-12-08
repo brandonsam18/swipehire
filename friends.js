@@ -2,6 +2,7 @@
 // player shares with friends, and ranking. Firebase calls live in friends-api.js.
 // A score card never includes applications, companies, notes, answers, or the resume.
 import { ACHIEVEMENTS } from "./game.js";
+import { REGIONS } from "./quest-map.js";
 import { weekKey } from "./weekly.js";
 
 // No 0/O or 1/I, so codes are easy to read aloud and type.
@@ -19,7 +20,7 @@ const MEDALS = ["🥇", "🥈", "🥉"];
 
 // Trophies that would tell friends how far applications got, or where the player
 // applied. Brandon chose to keep these private; they never go on the score card.
-export const PRIVATE_TROPHY_IDS = ["first-assessment", "first-interview", "offer-unlocked", "chicago-local"];
+export const PRIVATE_TROPHY_IDS = ["first-assessment", "first-interview", "offer-unlocked", "chicago-local", ...REGIONS.map((region) => `region-${region.id}`)];
 export const SHAREABLE_TROPHIES = ACHIEVEMENTS.filter((trophy) => !PRIVATE_TROPHY_IDS.includes(trophy.id));
 
 /** A new friend code like "SWIPE-7KQ4". */

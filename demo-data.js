@@ -3,6 +3,7 @@
 import { scoreCard } from "./friends.js";
 import { computeProgress, dayKey, withStage } from "./game.js";
 import { nextMoments } from "./moments.js";
+import { placesIn } from "./quest-map.js";
 import { chestsEarned, emptyWallet } from "./shop.js";
 import { TOUR_STEPS } from "./tour.js";
 import { weekKey } from "./weekly.js";
@@ -165,9 +166,9 @@ export function buildDemo(now = new Date()) {
   const jobs = [...SAMPLE_JOBS, ...MORE_COMPANIES.map((company, index) => [company, MORE_ROLES[index % MORE_ROLES.length], "computing", "Chicago, IL"])];
   const days = APPLICATIONS_BY_DAY.flatMap(([daysAgo, count]) => Array(count).fill(daysAgo));
   const applications = days.map((daysAgo, index) => {
-    const [company, title, fieldId] = jobs[index];
+    const [company, title, fieldId, location] = jobs[index];
     const [resumeVersion] = VERSION_STARTS.findLast(([, start]) => index >= start);
-    return { resumeVersion, at: daysBefore(now, daysAgo).toISOString(), fresh: index % 3 === 0, roleIds: [`field:${fieldId}`], metroIds: [], company, title, fieldId };
+    return { resumeVersion, at: daysBefore(now, daysAgo).toISOString(), fresh: index % 3 === 0, roleIds: [`field:${fieldId}`], metroIds: [], places: placesIn([location]), company, title, fieldId };
   });
   addStories(applications, now);
 

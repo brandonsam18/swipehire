@@ -4,6 +4,7 @@
 import { battleRewards } from "./bosses.js";
 import { DUEL_REWARD } from "./duels.js";
 import { PREP_REWARD, completedPrepCount } from "./prep.js";
+import { REGIONS, clearedRegions } from "./quest-map.js";
 import { WEEKLY_REWARD, weeklyProgress } from "./weekly.js";
 
 const XP_PER_APPLICATION = 100;
@@ -132,6 +133,14 @@ export const ACHIEVEMENTS = [
   { id: "first-interview", icon: "🎤", name: "First Interview", description: "Land an interview", xp: 150, earned: (s) => s.reached.interview >= 1 },
   { id: "challenge-champion", icon: "⚔️", name: "Challenge Champion", description: "Win a friend challenge", xp: 150, earned: (s) => s.challengeWins >= 1 },
   { id: "offer-unlocked", icon: "🏅", name: "Offer Unlocked", description: "Get an internship offer", xp: 500, earned: (s) => s.reached.offer >= 1 },
+  ...REGIONS.map(({ id, icon, name, states }) => ({
+    id: `region-${id}`,
+    icon,
+    name: `${name} Cleared`,
+    description: `Apply in ${states.slice(0, -1).join(", ")}, and ${states.at(-1)}`,
+    xp: 200,
+    earned: (s) => s.regionIds.has(id),
+  })),
 ];
 
 /** Local calendar day as "YYYY-MM-DD", so days roll over at the player's midnight. */
@@ -198,7 +207,7 @@ function levelFor(xp) {
 
 /**
  * Works out the player's whole game state.
- * @param applications list of { at, fresh, roleIds, metroIds } (one per applied posting)
+ * @param applications list of { at, fresh, roleIds, metroIds, places } (one per applied posting)
  * @param savedDates ISO dates of every saved posting
  * @param frozenDays "YYYY-MM-DD" days covered by a streak freeze, which count toward streaks
  * @param challengeWins friend challenges won (kept in the wallet)
@@ -219,6 +228,7 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     mostInOneDay: Math.max(0, ...[...days.values()].map((day) => day.applications.length)),
     roleIds: new Set(applications.flatMap((application) => application.roleIds ?? [])),
     metroIds: new Set(applications.flatMap((application) => application.metroIds ?? [])),
+    regionIds: clearedRegions(applications),
     bestStreak,
     challengeWins,
     // How many applications have ever reached each stage.

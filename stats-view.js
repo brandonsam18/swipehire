@@ -141,8 +141,9 @@ function createResumeCard({ versions, untagged }, total, openVersions) {
 /**
  * Draws the Stats tab from computeStats() and the player's streaks.
  * @param resumes versionStats(), with `openVersions()` to edit the versions
+ * @param questMap the quest map card
  */
-export function renderStats(stats, { currentStreak, bestStreak }, { bossesBeaten, resumes, openVersions }) {
+export function renderStats(stats, { currentStreak, bestStreak }, { bossesBeaten, resumes, openVersions, questMap }) {
   if (stats.total === 0) {
     const empty = createElement("div", "stats-empty");
     empty.append(
@@ -150,7 +151,7 @@ export function renderStats(stats, { currentStreak, bestStreak }, { bossesBeaten
       createElement("p", "deck-empty-title", "Apply to a few internships to see your stats"),
       createElement("p", "deck-empty-text", "Swipe up in Discover when you apply. Your weekly progress, response rate, and pipeline will show up here."),
     );
-    statsContent.replaceChildren(empty);
+    statsContent.replaceChildren(empty, questMap);
     return;
   }
 
@@ -190,5 +191,5 @@ export function renderStats(stats, { currentStreak, bestStreak }, { bossesBeaten
   );
   facts.append(factTiles);
 
-  statsContent.replaceChildren(tiles, createWeeklyChart(stats.weeks), pipeline, ...createResumeCard(resumes, stats.total, openVersions), fields, facts);
+  statsContent.replaceChildren(tiles, questMap, createWeeklyChart(stats.weeks), pipeline, ...createResumeCard(resumes, stats.total, openVersions), fields, facts);
 }

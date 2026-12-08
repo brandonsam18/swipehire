@@ -10,7 +10,7 @@ import {
   useGuest,
 } from "./activity.js";
 import { openAlerts, renderAlerts, setUpAlerts } from "./alerts-view.js";
-import { MAX_ALERTS, afterLooking, alertName, findAlert, isEmptySearch, matchesSearch, newForAlert, newestAdded } from "./alerts.js";
+import { EMPTY_SEARCH, MAX_ALERTS, afterLooking, alertName, findAlert, isEmptySearch, matchesSearch, newForAlert, newestAdded } from "./alerts.js";
 import { copyText, openAnswers, refreshAnswers, setUpAnswers } from "./answers-view.js";
 import { fillIn, followUpAnswer } from "./answers.js";
 import { eventType, formatEventTime, hasDetails, upcomingEvents } from "./application-details.js";
@@ -62,6 +62,8 @@ import { OWN_SOURCE, ownPosting, similarPostings } from "./own-postings.js";
 import { cachePostings, readCachedPostings } from "./postings-cache.js";
 import { backToDeckOnPhone, setUpPhoneLayout } from "./phone-layout.js";
 import { prepKind, prepProgress } from "./prep.js";
+import { REMOTE, applicationsByPlace, placeName, placesIn } from "./quest-map.js";
+import { clearFog, createQuestMap } from "./quest-map-view.js";
 import { openRecap, setUpRecap } from "./recap-view.js";
 import { buildRecap } from "./recap.js";
 import { openResume, openResumeVersions, refreshResume, setUpResume } from "./resume-view.js";
@@ -419,6 +421,8 @@ function postingFacts(posting) {
     // Fields without specific roles count as one kind of role, so the Explorer trophy works in every field.
     roleIds: posting.roleIds.size > 0 ? [...posting.roleIds] : [`field:${posting.fieldId}`],
     metroIds: [...posting.metroIds],
+    // Kept for the quest map and region trophies.
+    places: placesIn(posting.locations),
     // Kept so reminders and dates still name the company if the posting later leaves the data.
     company: posting.company_name,
     title: posting.title,
@@ -438,7 +442,13 @@ function markApplied(posting, at = new Date().toISOString()) {
     ...postingFacts(posting),
     ...(version ? { resumeVersion: version.id } : {}),
   };
+  const explored = applicationsByPlace(Object.values(appliedPostings));
+  const newPlaces = application.places.filter((place) => !explored.has(place));
   appliedPostings[posting.id] = application;
+  if (newPlaces.length > 0) {
+    newPlaces.forEach(clearFog);
+    showToast(`🗺️ Fog cleared: ${newPlaces.map(placeName).join(", ")}`, "quest");
+  }
   showToast(`✓ Applied to ${posting.company_name}  +${applicationXp(application)} XP · +${applicationCoins(application)} 🪙${version ? ` · 📄 ${version.name}` : ""}`, "xp");
   playCelebration(activity.wallet.celebration);
 }
@@ -505,12 +515,16 @@ function ownPostings() {
   return Object.keys(activity.own).map((id) => postingsById.get(id)).filter(Boolean);
 }
 
+function clearSearchAndFilters() {
+  searchInput.value = "";
+  for (const select of [fieldSelect, locationSelect, degreeSelect, termSelect]) select.value = "all";
+  updateRoleSelect();
+}
+
 // Opens the right tab at a posting, clearing the search and filters if they'd hide it.
 function showInBrowse(posting) {
   if (!matchesFilters(posting)) {
-    searchInput.value = "";
-    for (const select of [fieldSelect, locationSelect, degreeSelect, termSelect]) select.value = "all";
-    updateRoleSelect();
+    clearSearchAndFilters();
     showToast("Cleared your search and filters so you can see it", "info");
   }
   const status = posting.id in appliedPostings ? "applied" : "saved";
@@ -783,6 +797,7 @@ function useStreakFreezesIfNeeded() {
 }
 
 function updateGame({ celebrate }) {
+  rememberPlaces();
   const previous = progress;
   const previousChests = previous ? walletState(previous, activity.wallet).chestsAvailable : null;
   progress = computeCurrentProgress();
@@ -859,7 +874,47 @@ function renderCurrentStats() {
     bossesBeaten: beatenBosses(appliedPostings).length,
     resumes: versionStats(Object.values(appliedPostings), activity.resume),
     openVersions: openResumeVersions,
+    questMap: createQuestMap(Object.values(appliedPostings), { openIn: openInPlace, explore: explorePlace, isLoaded: () => postingsLoaded }),
   });
+}
+
+const locationFilterFor = (place) => (place === REMOTE ? "remote" : `state:${place}`);
+
+// Internships left to swipe in a place on the quest map, with and without the player's other filters.
+function openInPlace(place) {
+  const location = locationFilterFor(place);
+  const isUnseen = unseenCheck();
+  const count = (search) => oneCardPerRole(allPostings.filter((posting) => matchesFilters(posting, search) && isUnseen(posting))).length;
+  return { fitting: count({ ...currentSearch(), location }), all: count({ ...EMPTY_SEARCH, location }) };
+}
+
+// Shows a place's internships in Discover.
+function explorePlace(place, { clearFilters }) {
+  if (clearFilters) clearSearchAndFilters();
+  locationSelect.value = locationFilterFor(place);
+  alertDeck = null;
+  setViewMode("discover");
+  window.scrollTo({ top: 0 });
+  showToast(`🗺️ Exploring ${placeName(place)}. Set Location to Anywhere to leave.`, "info");
+}
+
+/** Saves where older applications were, while their postings are still listed. Returns whether any changed. */
+function rememberPlaces() {
+  let changed = false;
+  for (const [id, application] of Object.entries(appliedPostings)) {
+    const posting = postingsById.get(id);
+    if (application.places || !posting) continue;
+    application.places = placesIn(posting.locations);
+    changed = true;
+  }
+  return changed;
+}
+
+// Counts places from newly loaded postings, without a pop-up for every old one.
+function updatePlaces() {
+  if (!progress || !rememberPlaces()) return;
+  updateGame({ celebrate: false });
+  if (viewMode === "stats") renderCurrentStats();
 }
 
 function playRecap() {
@@ -1630,6 +1685,7 @@ function useOpenPostings(openPostings) {
   clearMatches();
   refreshOwnPostings();
   refillFilterOptions();
+  updatePlaces();
 }
 
 /**
@@ -1661,6 +1717,7 @@ async function loadClosedPostings() {
   }
   closedPostingsLoaded = true;
   for (const posting of closedPostings) if (!postingsById.has(posting.id)) postingsById.set(posting.id, posting);
+  updatePlaces();
   announceClosedSavedPostings();
   if (viewMode === "browse") renderBrowse();
 }
