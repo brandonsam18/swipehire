@@ -1,6 +1,7 @@
 // The loading screen shown while internships download, and the welcome screen
 // where players log in, create an account, or continue as a guest.
 import { accountsAvailable, createAccount, friendlyError, logIn, logInWithGoogle, sendPasswordReset } from "./account.js";
+import { currentInvite } from "./invites-view.js";
 
 const TIPS = [
   "Tip: swipe right to save a posting for later.",
@@ -33,6 +34,9 @@ const submitButton = document.getElementById("auth-submit");
 const forgotPasswordButton = document.getElementById("forgot-password");
 const googleButton = document.getElementById("google-sign-in");
 const guestButton = document.getElementById("guest-button");
+const welcomeTagline = document.getElementById("welcome-tagline");
+const welcomeInvite = document.getElementById("welcome-invite");
+const inviteStartButton = document.getElementById("welcome-invite-start");
 
 let authMode = "log-in";
 let tipTimer = null;
@@ -95,7 +99,17 @@ export function showWelcomeScreen({ closable }) {
   accountsUnavailable.hidden = accountsAvailable;
   setBusy(false);
   showAuthMessage("");
-  if (accountsAvailable) emailInput.focus();
+  const invite = currentInvite();
+  welcomeInvite.hidden = !invite;
+  welcomeTagline.hidden = Boolean(invite);
+  if (invite) {
+    document.getElementById("welcome-invite-title").textContent = `🎉 ${invite.name} invited you to SwipeHire`;
+    selectAuthMode("sign-up");
+    // Not the email box: on phones its keyboard would cover the invite.
+    inviteStartButton.focus();
+  } else if (accountsAvailable) {
+    emailInput.focus();
+  }
 }
 
 export function hideSplash() {
@@ -116,7 +130,7 @@ function showAuthMessage(text, kind = "error") {
 }
 
 function setBusy(isBusy, label) {
-  for (const control of [submitButton, googleButton, forgotPasswordButton, guestButton, emailInput, passwordInput]) {
+  for (const control of [submitButton, googleButton, forgotPasswordButton, guestButton, inviteStartButton, emailInput, passwordInput]) {
     control.disabled = isBusy;
   }
   submitButton.textContent = isBusy ? label : authMode === "log-in" ? "Log in" : "Create account";
@@ -194,6 +208,7 @@ export function setUpWelcomeScreen({ onGuest }) {
   googleButton.addEventListener("click", signInWithGoogle);
   forgotPasswordButton.addEventListener("click", resetPassword);
   guestButton.addEventListener("click", onGuest);
+  inviteStartButton.addEventListener("click", onGuest);
   closeButton.addEventListener("click", hideSplash);
   retryButton.addEventListener("click", () => retryHandler?.());
 }

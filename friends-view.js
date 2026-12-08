@@ -20,6 +20,7 @@ import {
   MAX_FRIENDS,
   MAX_NICKNAME_LENGTH,
   SHAREABLE_TROPHIES,
+  WHAT_FRIENDS_SEE,
   cardChanged,
   cleanNickname,
   friendsSections,
@@ -30,6 +31,7 @@ import {
   suggestedNickname,
 } from "./friends.js";
 import * as realFriends from "./friends-api.js";
+import { currentInvite, shareInvite } from "./invites-view.js";
 import { activityFeed, momentIcon, momentText, nextMoments, yourMoment } from "./moments.js";
 import { weekEnd, weekKey } from "./weekly.js";
 
@@ -86,6 +88,7 @@ let sortId = "week";
 let status = "idle"; // "idle", "loading", "ready", or "error"
 let errorMessage = "";
 let publishTimer = null;
+let lastRefresh = Promise.resolve();
 
 function createElement(tag, className, text) {
   const element = document.createElement(tag);
@@ -120,7 +123,7 @@ function friendlyError(error) {
  * Loads everything the tab shows. Along the way it finishes friendships the
  * other player accepted, and forgets friends who removed this player.
  */
-async function refresh() {
+async function loadFriends() {
   if (!user) return;
   status = "loading";
   render();
@@ -157,6 +160,12 @@ async function refresh() {
   render();
 }
 
+/** Loads the tab again, after any load already going: two at once would both try to finish the same friendship. */
+function refresh() {
+  lastRefresh = lastRefresh.then(loadFriends, loadFriends);
+  return lastRefresh;
+}
+
 // ---------- Actions ----------
 
 async function setUp(nickname) {
@@ -175,39 +184,59 @@ async function changeNickname(nickname) {
   render();
 }
 
+/** Who a friend code belongs to, as { friendId }, or { problem } saying why they can't be asked. */
+async function findByCode(code) {
+  if (code === myCard?.friendCode) return { problem: "That's your own code. Share it with a friend instead!" };
+  if (myCard?.friends.length >= MAX_FRIENDS) return { problem: `You can have up to ${MAX_FRIENDS} friends.` };
+  const friendId = await playerForCode(code);
+  if (!friendId) return { problem: `No one has the code ${code}. Check it and try again.` };
+  if (myCard?.friends.includes(friendId)) return { problem: "You're already friends!" };
+  return { friendId };
+}
+
+/** Sends a friend request and returns "sent", "already-sent", or "friends" if they had already asked this player. */
+async function askToBeFriends(friendId) {
+  const theirRequest = incoming.find((request) => request.from === friendId);
+  if (theirRequest) {
+    await accept(theirRequest);
+    return "friends";
+  }
+  return (await sendFriendRequest(user.uid, friendId, myCard.nickname)) ? "sent" : "already-sent";
+}
+
 async function addFriend(input, message) {
   const code = normalizeFriendCode(input);
   if (!code) {
     message.textContent = "Friend codes look like SWIPE-7KQ4.";
     return;
   }
-  if (code === myCard.friendCode) {
-    message.textContent = "That's your own code. Share it with a friend instead!";
-    return;
-  }
-  if (myCard.friends.length >= MAX_FRIENDS) {
-    message.textContent = `You can have up to ${MAX_FRIENDS} friends.`;
-    return;
-  }
   message.textContent = "Sending…";
-  const friendId = await playerForCode(code);
-  if (!friendId) {
-    message.textContent = `No one has the code ${code}. Check it and try again.`;
+  const { problem, friendId } = await findByCode(code);
+  if (problem) {
+    message.textContent = problem;
     return;
   }
-  if (myCard.friends.includes(friendId)) {
-    message.textContent = "You're already friends!";
-    return;
-  }
-  // If they already asked you, accepting is all it takes.
-  const theirRequest = incoming.find((request) => request.from === friendId);
-  if (theirRequest) {
-    await accept(theirRequest);
-    return;
-  }
-  const sent = await sendFriendRequest(user.uid, friendId, myCard.nickname);
-  message.textContent = sent ? `✓ Request sent to ${code}. You'll be friends once they accept.` : "You've already sent them a request.";
+  const result = await askToBeFriends(friendId);
+  if (result === "friends") return;
+  message.textContent = result === "sent" ? `✓ Request sent to ${code}. You'll be friends once they accept.` : "You've already sent them a request.";
   await refresh();
+}
+
+/** Whether the logged-in player can ask the person whose invite link they opened (see invites-view.js). */
+export async function lookUpInvite(code) {
+  await refresh();
+  if (status === "error") throw new Error(errorMessage);
+  const { problem } = await findByCode(code);
+  return { problem, needsNickname: !myCard, suggestedNickname: suggestedNickname(user) };
+}
+
+/** Sends the person who invited this player a friend request, setting up Friends first for someone new. */
+export async function answerInvite(code, nickname) {
+  if (!myCard) await setUp(nickname);
+  const { friendId } = await findByCode(code);
+  const result = await askToBeFriends(friendId);
+  if (result !== "friends") await refresh();
+  return result;
 }
 
 async function accept(request) {
@@ -357,9 +386,11 @@ function act(action) {
 // ---------- Drawing ----------
 
 function renderSignedOut() {
+  const invite = currentInvite();
+  const title = invite ? `${invite.name} invited you` : "Log in to add friends";
   const text = createElement("p", "deck-empty-text", "Friends need an account, so your scores can follow you and be shared with friends you choose.");
   const box = createElement("div", "stats-empty");
-  box.append(createElement("span", "deck-empty-icon", "👥"), createElement("p", "deck-empty-title", "Log in to add friends"), text, button("Log in or create an account", app.showLogin, "button applied-button"));
+  box.append(createElement("span", "deck-empty-icon", "👥"), createElement("p", "deck-empty-title", title), text, button("Log in or create an account", app.showLogin, "button applied-button"));
   content.replaceChildren(box);
 }
 
@@ -387,7 +418,7 @@ function nicknameForm({ label, initial, submitText, onSubmit }) {
 }
 
 function renderSetUp() {
-  const note = createElement("p", "stats-card-subtitle", "Pick a nickname. Friends see only your nickname, level, XP, streaks, this week's application count, weekly challenges, title, trophies (except assessment, interview, offer, and Chicago ones), and recent streak milestones and level-ups. Never your applications, notes, or answers.");
+  const note = createElement("p", "stats-card-subtitle", `Pick a nickname. ${WHAT_FRIENDS_SEE}`);
   content.replaceChildren(
     card(
       "👥 Play with friends",
@@ -395,6 +426,10 @@ function renderSetUp() {
       nicknameForm({ label: "Nickname", initial: suggestedNickname(user), submitText: "Get my friend code", onSubmit: setUp }),
     ),
   );
+}
+
+function inviteButton() {
+  return button("📨 Invite a friend", () => shareInvite(myCard), "button applied-button");
 }
 
 function friendCodeRow() {
@@ -451,8 +486,10 @@ function renderAddFriends() {
   );
   panel.append(
     summary,
+    createElement("p", "stats-card-subtitle", "Send a friend a link to SwipeHire. They can play right away, and ask to be your friend once they have an account."),
+    inviteButton(),
     createElement("h3", "add-friends-heading", "Your friend code"),
-    createElement("p", "stats-card-subtitle", "Share it so friends can add you."),
+    createElement("p", "stats-card-subtitle", "For friends who already play."),
     friendCodeRow(),
     createElement("h3", "add-friends-heading", "Have a friend's code?"),
     friendCodeForm(),
@@ -675,10 +712,10 @@ function renderLeaderboard() {
     if (!row.isYou && challengePickerFor === row.id && !challengeWith(row.id)) list.append(challengePicker(row));
   }
   const children = [tabs, list];
-  if (friendCards.length === 0) children.push(createElement("p", "stats-card-subtitle", "Just you so far. Share your code to add friends!"));
+  if (friendCards.length === 0) children.push(createElement("p", "stats-card-subtitle", "Just you so far. Invite a friend to race them!"));
   const actions = createElement("div", "leaderboard-actions");
   actions.append(button("↻ Refresh", act(refresh)));
-  if (myCard.friends.length > 0) actions.append(button("👥 Add friends", showAddFriends));
+  if (myCard.friends.length > 0) actions.append(inviteButton(), button("👥 Add friends", showAddFriends));
   children.push(actions);
   return card("🏆 Leaderboard", ...children);
 }

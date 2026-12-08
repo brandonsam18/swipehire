@@ -36,7 +36,7 @@ import { createCalendarMenu, openDetails, setUpDetails, toggleBoss } from "./det
 import { saveFile } from "./download.js";
 import { buildCsv, exportFileName, exportRows } from "./export.js";
 import { FIELDS, fieldById, fieldIdOf } from "./fields.js";
-import { publishScores, setFriendsUser, setUpFriends, showFriends } from "./friends-view.js";
+import { answerInvite, lookUpInvite, publishScores, setFriendsUser, setUpFriends, showFriends } from "./friends-view.js";
 import { playerScores } from "./friends.js";
 import {
   ACHIEVEMENTS,
@@ -52,6 +52,7 @@ import {
   stageById,
   withStage,
 } from "./game.js";
+import { askAboutInvite, openedInviteLink, setUpInvites } from "./invites-view.js";
 import { itemById } from "./items.js";
 import { createJobDetailsButton, openJobDetails, setUpJobDetails } from "./job-details-view.js";
 import { METRO_AREAS, STATE_NAMES, isRemoteUs, metroIdOf, stateCodeOf } from "./locations.js";
@@ -1886,11 +1887,12 @@ function finishStartup() {
   render();
   if (viewMode === "friends") showFriends();
   announceClosedSavedPostings();
-  if (currentUser || loadJson(STORAGE_KEYS.playingAsGuest, false)) {
+  const isGuest = !currentUser && loadJson(STORAGE_KEYS.playingAsGuest, false);
+  if (currentUser || (isGuest && !openedInviteLink)) {
     hideSplash();
-    startTourIfNew();
+    greetPlayer();
   } else {
-    showWelcomeScreen({ closable: false });
+    showWelcomeScreen({ closable: isGuest });
   }
 }
 
@@ -1956,7 +1958,7 @@ async function handleUserChanged(user) {
     if (user && isSplashOpen()) {
       hideSplash();
       showToast(`👋 Welcome, ${user.displayName || user.email}!`, "info");
-      startTourIfNew();
+      greetPlayer();
     }
   }
   userKnown = true;
@@ -2062,6 +2064,12 @@ function runTour(steps) {
 function startTourIfNew() {
   adoptBrowserHelpRecord();
   if (!hasSeenTour(helpRecord())) setTimeout(() => runTour(SHORT_TOUR), TOUR_START_DELAY_MS);
+}
+
+// Someone who came from an invite link answers it before the tour starts.
+async function greetPlayer() {
+  if (currentUser) await askAboutInvite();
+  startTourIfNew();
 }
 
 function tipsReadyNow() {
@@ -2268,6 +2276,7 @@ setUpFriends({
   challengeResults: () => activity.wallet.challenges,
   showLogin: () => showWelcomeScreen({ closable: true }),
 });
+setUpInvites({ lookUp: lookUpInvite, send: answerInvite });
 setUpResume({
   changed: () => {
     clearMatches();

@@ -23,6 +23,10 @@ const MEDALS = ["🥇", "🥈", "🥉"];
 export const PRIVATE_TROPHY_IDS = ["first-assessment", "first-interview", "offer-unlocked", "chicago-local", ...REGIONS.map((region) => `region-${region.id}`)];
 export const SHAREABLE_TROPHIES = ACHIEVEMENTS.filter((trophy) => !PRIVATE_TROPHY_IDS.includes(trophy.id));
 
+/** The privacy note shown before a player sets up Friends. */
+export const WHAT_FRIENDS_SEE =
+  "Friends see only your nickname, level, XP, streaks, this week's application count, weekly challenges, title, trophies (except assessment, interview, offer, and location ones), and recent streak milestones and level-ups. Never your applications, notes, or answers.";
+
 /** A new friend code like "SWIPE-7KQ4". */
 export function generateFriendCode(random = Math.random) {
   let code = CODE_PREFIX;

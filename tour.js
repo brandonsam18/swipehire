@@ -151,7 +151,7 @@ export const TOUR_STEPS = [
     id: "friends",
     targets: ["#friends-tab"],
     title: "Bring your friends",
-    text: "Log in and share your friend code to compare scores, race to a goal, and cheer each other on. Friends never see your applications, notes, or answers.",
+    text: "Log in and invite a friend to compare scores, race to a goal, and cheer each other on. Friends never see your applications, notes, or answers.",
     addedIn: 3,
     tip: { targets: ["#friends-tab"], ready: ({ view }) => view === "friends" },
   },

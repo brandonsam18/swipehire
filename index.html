@@ -100,7 +100,13 @@
         </section>
 
         <section id="welcome" class="welcome" hidden>
-          <p class="welcome-tagline">Swipe, apply, level up. Log in to keep your progress on every device.</p>
+          <div id="welcome-invite" class="welcome-invite" hidden>
+            <h2 id="welcome-invite-title" class="welcome-invite-title"></h2>
+            <p class="welcome-invite-text">Find internships by swiping, and level up as you apply. No account needed to try it.</p>
+            <button id="welcome-invite-start" class="button applied-button auth-submit" type="button">Start swiping</button>
+            <div class="auth-divider"><span>or make an account to be friends</span></div>
+          </div>
+          <p id="welcome-tagline" class="welcome-tagline">Swipe, apply, level up. Log in to keep your progress on every device.</p>
           <div id="account-options">
             <div class="auth-tabs" role="tablist" aria-label="Log in or create an account">
               <button class="auth-tab" type="button" role="tab" data-auth-mode="log-in" aria-selected="true">Log in</button>
@@ -710,6 +716,23 @@
         <button id="friend-profile-close" class="icon-button" type="button" aria-label="Close profile">✕</button>
       </div>
       <div id="friend-profile-content"></div>
+    </dialog>
+
+    <dialog id="invite-dialog" class="trophy-dialog invite-dialog" aria-labelledby="invite-heading">
+      <h2 id="invite-heading" class="invite-heading"></h2>
+      <p class="details-subtitle">Once they accept, you'll be on each other's leaderboards and can race. <span id="invite-code"></span></p>
+      <form id="invite-form" novalidate>
+        <label id="invite-nickname-field" class="auth-field">
+          <span>Your nickname</span>
+          <input id="invite-nickname" type="text" autocomplete="nickname" placeholder="What friends call you" />
+        </label>
+        <p id="invite-message" class="friends-message" aria-live="polite"></p>
+        <div class="invite-actions">
+          <button id="invite-send" class="button applied-button" type="submit">Send friend request</button>
+          <button id="invite-decline" class="button button-secondary" type="button">No thanks</button>
+        </div>
+      </form>
+      <p id="invite-privacy" class="invite-privacy"></p>
     </dialog>
 
     <dialog id="account-dialog" class="trophy-dialog account-dialog" aria-labelledby="account-heading">

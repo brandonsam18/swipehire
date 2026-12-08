@@ -9,6 +9,29 @@ test("a new player can continue as a guest and see a card", async ({ player, pag
   await expect(player.deckCard).toBeVisible();
 });
 
+test("an invite link says who sent it and lets a new player start right away", async ({ player, page }) => {
+  await page.goto("/#from=Brandon+S.&invite=SWIPE-7KQ4");
+  await expect(page.getByRole("heading", { name: "Brandon S. invited you to SwipeHire" })).toBeVisible();
+  expect(new URL(page.url()).hash, "the address is tidied").toBe("");
+  await player.expectNoSidewaysScroll();
+  await player.press("Start swiping");
+  await page.getByRole("button", { name: "Skip tour" }).click();
+  await expect(player.deckCard).toBeVisible();
+
+  // The invite waits for them to make an account.
+  await player.reload();
+  await player.openTab("Friends");
+  await expect(page.locator("#friends-content")).toContainText("Brandon S. invited you");
+});
+
+test("a guest who already plays sees a new invite, and can close it", async ({ player, page }) => {
+  await player.start();
+  await page.goto("/#from=Brandon&invite=SWIPE-7KQ4");
+  await expect(page.getByRole("heading", { name: "Brandon invited you to SwipeHire" })).toBeVisible();
+  await player.press("Back to the game");
+  await expect(player.deckCard).toBeVisible();
+});
+
 test("when internships can't load, it says so, and Try again works", async ({ player, page }) => {
   player.online = false;
   await page.goto("/");
