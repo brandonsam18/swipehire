@@ -383,7 +383,8 @@
         </div>
         <div class="own-row">
           <button id="own-add-button" class="button button-secondary" type="button">+ Add an internship</button>
-          <span class="own-row-hint">Found one on Handshake, LinkedIn, or somewhere else? Track it here too.</span>
+          <button id="contacts-button" class="button button-secondary" type="button">👋 Contacts</button>
+          <span class="own-row-hint">Found an internship on Handshake, LinkedIn, or somewhere else? Track it here too.</span>
         </div>
         <div id="pipeline" class="pipeline" role="group" aria-label="Show applications at one stage" hidden></div>
         <div id="export-browse-row" class="stats-toolbar" hidden>
@@ -632,6 +633,41 @@
       </form>
     </dialog>
 
+    <dialog id="contacts-dialog" class="trophy-dialog own-dialog" aria-labelledby="contacts-heading">
+      <div class="dialog-header">
+        <h2 id="contacts-heading">👋 Your contacts</h2>
+        <button id="contacts-close" class="icon-button" type="button" aria-label="Close contacts">✕</button>
+      </div>
+      <p class="answers-warning">People you know at companies. When one of their internships comes up, its card tells you, so you can ask for a referral. Only you can see them.</p>
+      <form id="contact-form" class="own-form" novalidate>
+        <label class="own-field">Name<input class="answer-input" name="name" autocomplete="off" placeholder="Maya Chen" /></label>
+        <label class="own-field">Company<input class="answer-input" name="company" list="contact-companies" autocomplete="off" placeholder="Google" /></label>
+        <label class="own-field contact-how">How you know them (optional)<input class="answer-input" name="how" autocomplete="off" placeholder="Met at the career fair" /></label>
+        <datalist id="contact-companies"></datalist>
+        <p id="contact-error" class="own-error" role="alert"></p>
+        <div class="own-actions">
+          <button id="contact-submit" class="button applied-button" type="submit">Add contact</button>
+          <button id="contact-cancel" class="button button-secondary" type="button" hidden>Cancel</button>
+        </div>
+      </form>
+      <p id="contact-status" class="contact-status contact-text" aria-live="polite"></p>
+      <p id="contact-empty" class="locker-empty">No contacts yet. Think of older students, alumni, past coworkers, or recruiters you've met.</p>
+      <ul id="contact-list" class="alerts-list"></ul>
+    </dialog>
+
+    <dialog id="referral-dialog" class="trophy-dialog own-dialog" aria-labelledby="referral-heading">
+      <div class="dialog-header">
+        <div class="contact-text">
+          <h2 id="referral-heading"></h2>
+          <p id="referral-posting" class="details-subtitle"></p>
+        </div>
+        <button id="referral-close" class="icon-button" type="button" aria-label="Close">✕</button>
+      </div>
+      <p class="answers-warning">Make the message sound like you, then copy it and send it yourself. Changes here aren't saved.</p>
+      <ul id="referral-list" class="answer-list"></ul>
+      <button id="referral-edit" class="button button-secondary referral-edit" type="button">Edit contacts</button>
+    </dialog>
+
     <dialog id="job-dialog" class="trophy-dialog job-dialog" aria-labelledby="job-title">
       <div class="dialog-header">
         <div>
@@ -642,6 +678,7 @@
       </div>
       <div id="job-tags" class="job-tags"></div>
       <p id="job-posted" class="job-posted"></p>
+      <div id="job-contacts" class="job-contacts"></div>
       <details id="job-openings" class="job-openings" hidden>
         <summary id="job-openings-count"></summary>
         <ul id="job-openings-list" class="job-openings-list"></ul>

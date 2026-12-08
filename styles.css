@@ -2101,6 +2101,88 @@ kbd {
   margin-top: 12px;
 }
 
+/* Contacts */
+
+.contact-how {
+  grid-column: 1 / -1;
+}
+
+.contact-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.contact-status {
+  min-height: 1.3em;
+  margin: 10px 0;
+  font-size: 0.9rem;
+}
+
+.referral-button {
+  align-self: flex-start;
+  flex: none;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.deck-card-company {
+  min-width: 0;
+}
+
+/* A full card hides its last tags (Job details has them all), never Apply or the title. */
+.deck-card-header,
+.deck-card-title,
+.deck-card-footer {
+  flex: none;
+}
+
+.deck-card .tags {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.deck-card .referral-button {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 0.85rem;
+}
+
+.deck-card-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+}
+
+.posting-info .referral-button {
+  margin-top: 10px;
+}
+
+.job-contacts {
+  margin-bottom: 12px;
+}
+
+/* Text under 16px makes iPhones zoom in when a field is tapped. */
+.referral-message {
+  font-size: 1rem;
+}
+
+.referral-edit {
+  margin-top: 12px;
+}
+
 /* Friends and leaderboard */
 
 .friends-card .stats-card-subtitle {
@@ -4346,6 +4428,11 @@ body.splash-open {
 
   .deck-card-title {
     font-size: 1.25rem;
+  }
+
+  /* Warnings like "U.S. citizens only" come first, since a full card hides its last tags. */
+  .deck-card .tag-warning {
+    order: -1;
   }
 
   .deck-controls {

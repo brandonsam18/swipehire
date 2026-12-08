@@ -25,6 +25,8 @@ import { setTextWithCoins } from "./coin-icon.js";
 import { renderPlan, setUpPlan } from "./daily-plan-view.js";
 import { planRows, updatedPlan, withDateChecked } from "./daily-plan.js";
 import { renderDeck, swipeTopCard } from "./deck.js";
+import { isSameCompany } from "./contacts.js";
+import { createReferralButton, openContacts, setUpContacts } from "./contacts-view.js";
 import { DEMO_USER, SAMPLE_SOURCE } from "./demo-data.js";
 import { demo, isDemo } from "./demo-mode.js";
 import { setUpFeedback, showOwnerTools } from "./feedback-view.js";
@@ -144,10 +146,8 @@ const listMessage = document.getElementById("list-message");
 const postingList = document.getElementById("posting-list");
 const showMoreButton = document.getElementById("show-more-button");
 const trophyDialog = document.getElementById("trophy-dialog");
-const shopDialog = document.getElementById("shop-dialog");
 const answersDialog = document.getElementById("answers-dialog");
 const detailsDialog = document.getElementById("details-dialog");
-const resumeDialog = document.getElementById("resume-dialog");
 const jobDialog = document.getElementById("job-dialog");
 const planDialog = document.getElementById("plan-dialog");
 const sortSelect = document.getElementById("sort-select");
@@ -806,7 +806,10 @@ function buildDeckCardContent(posting) {
   const content = createElement("div", "deck-card-content");
   const header = createElement("div", "deck-card-header");
   const company = createElement("div", "deck-card-company");
-  company.append(createElement("p", "company", posting.company_name), createElement("p", "posted", formatPostedAge(posting)));
+  // Beside the date, so it doesn't push Apply off the bottom of a full card.
+  const dateRow = createElement("div", "deck-card-date");
+  dateRow.append(createElement("p", "posted", formatPostedAge(posting)), ...[createReferralButton(posting)].filter(Boolean));
+  company.append(createElement("p", "company", posting.company_name), dateRow);
   header.append(createAvatar(posting), company);
 
   const footer = createElement("div", "deck-card-footer");
@@ -1027,6 +1030,9 @@ function createPostingItem(posting) {
   appliedButton.type = "button";
   appliedButton.setAttribute("aria-pressed", String(Boolean(application)));
   appliedButton.addEventListener("click", () => toggleApplied(posting));
+
+  const referralButton = createReferralButton(posting);
+  if (referralButton) info.append(referralButton);
 
   if (application) {
     const tracking = createElement("div", "application-tracking");
@@ -1752,8 +1758,9 @@ function renderAccountButton() {
 function shouldMoveGuestProgress() {
   const guest = guestActivitySummary();
   if (guest.isEmpty) return false;
+  const contacts = guest.contacts ? `, ${guest.contacts} contact${guest.contacts === 1 ? "" : "s"}` : "";
   return window.confirm(
-    `This browser has guest progress (${guest.applied} applied, ${guest.saved} saved). Add it to your account?`,
+    `This browser has guest progress (${guest.applied} applied, ${guest.saved} saved${contacts}). Add it to your account?`,
   );
 }
 
@@ -1936,19 +1943,7 @@ const ARROW_DIRECTIONS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up"
 
 function handleKeyDown(event) {
   const direction = ARROW_DIRECTIONS[event.key];
-  const dialogOpen =
-    trophyDialog.open ||
-    shopDialog.open ||
-    answersDialog.open ||
-    detailsDialog.open ||
-    resumeDialog.open ||
-    jobDialog.open ||
-    accountDialog.open ||
-    document.getElementById("alerts-dialog").open ||
-    planDialog.open ||
-    document.getElementById("feedback-dialog").open ||
-    document.getElementById("feedback-read-dialog").open ||
-    isTourOpen();
+  const dialogOpen = document.querySelector("dialog[open]") || isTourOpen();
   if (!direction || viewMode !== "discover" || dialogOpen || isSplashOpen()) return;
   if (event.target.closest("input, select, textarea")) return;
   event.preventDefault();
@@ -2049,6 +2044,13 @@ setUpJobDetails({
   isSaved: (posting) => posting.id in savedPostings,
   toggleSaved,
   openAnswers,
+  openContacts,
+  createReferralButton,
+});
+setUpContacts({
+  openRolesAt: (company) => oneCardPerRole(allPostings.filter((posting) => isSameCompany(posting.company_name, company))).length,
+  companyNames: () => allPostings.map((posting) => posting.company_name),
+  closed: render,
 });
 // Applying or saving from the panel changes the cards behind it.
 jobDialog.addEventListener("close", render);

@@ -7,7 +7,8 @@ import { changedUnits, isSame, mergeProgress, mergeTimes } from "./merge-progres
 
 // Raise this when a change to saved progress would confuse older copies of the app.
 // They then ask the player to refresh, and firestore.rules refuses their saves.
-export const DATA_VERSION = 1;
+// 2: contacts, which older copies would leave out when saving.
+export const DATA_VERSION = 2;
 
 const SAVE_TIMEOUT_MS = 15000;
 const FIRST_RETRY_MS = 5000;

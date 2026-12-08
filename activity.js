@@ -22,11 +22,13 @@ const GUEST_STORAGE_KEYS = {
   own: "ownPostings",
   alerts: "jobAlerts",
   plan: "dailyPlan",
+  contacts: "contacts",
 };
 // Waits for a pause in swiping so a burst of swipes becomes one save.
 const CLOUD_SAVE_DELAY_MS = 800;
 const UNSAVED_KEY = "unsavedProgress";
-const POSTING_STORES = ["applied", "saved", "passed", "own"];
+// Parts that map an id to one thing each.
+const ID_STORES = ["applied", "saved", "passed", "own", "contacts"];
 
 function emptySeen() {
   return { level: 1, seenAchievementIds: [] };
@@ -42,6 +44,8 @@ export const activity = {
   passed: {},
   // Internships the player added themselves (see own-postings.js).
   own: {},
+  // People the player knows at companies (see contacts.js).
+  contacts: {},
   seen: emptySeen(),
   wallet: emptyWallet(),
   answers: emptyAnswers(),
@@ -97,7 +101,7 @@ function normalizeApplications(applied) {
 }
 
 function replaceActivity(source) {
-  for (const part of POSTING_STORES) {
+  for (const part of ID_STORES) {
     const store = activity[part];
     for (const id of Object.keys(store)) delete store[id];
     Object.assign(store, part === "applied" ? normalizeApplications(source.applied) : source[part] ?? {});
@@ -113,7 +117,7 @@ function replaceActivity(source) {
 // The account's progress wins wherever both have an entry for the same posting.
 function mergeActivity(account, guest) {
   const merged = {};
-  for (const part of POSTING_STORES) merged[part] = { ...guest[part], ...account[part] };
+  for (const part of ID_STORES) merged[part] = { ...guest[part], ...account[part] };
   merged.seen = {
     level: Math.max(account.seen?.level ?? 1, guest.seen?.level ?? 1),
     seenAchievementIds: [...new Set([...(account.seen?.seenAchievementIds ?? []), ...(guest.seen?.seenAchievementIds ?? [])])],
@@ -142,7 +146,8 @@ export function guestActivitySummary() {
   const applied = Object.keys(guest.applied ?? {}).length;
   const saved = Object.keys(guest.saved ?? {}).length;
   const passed = Object.keys(guest.passed ?? {}).length;
-  return { applied, saved, isEmpty: applied + saved + passed === 0 };
+  const contacts = Object.keys(guest.contacts ?? {}).length;
+  return { applied, saved, contacts, isEmpty: applied + saved + passed + contacts === 0 };
 }
 
 function stopSync() {

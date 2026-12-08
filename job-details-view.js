@@ -114,6 +114,18 @@ function renderActions(posting) {
   actions.replaceChildren(...buttons);
 }
 
+// Who the player knows at the company, or a way to add someone.
+function renderJobContacts(posting) {
+  const close = () => dialog.close();
+  const addButton = createElement("button", "link-button", "👋 Know someone here?");
+  addButton.type = "button";
+  addButton.addEventListener("click", () => {
+    close();
+    helpers.openContacts(posting);
+  });
+  document.getElementById("job-contacts").replaceChildren(helpers.createReferralButton(posting, close) ?? addButton);
+}
+
 // When a role is open in several places, lists each opening with its own Apply link.
 function renderOpenings(posting) {
   const openings = helpers.openingsOf(posting);
@@ -144,6 +156,7 @@ export function openJobDetails(posting) {
   // "Posted today" / "Posted yesterday", but dates keep their capital: "Posted Apr 13".
   const age = helpers.formatPostedAge(posting);
   document.getElementById("job-posted").textContent = `${posting.source === "own" ? "Added" : "Posted"} ${/^(Today|Yesterday)$/.test(age) ? age.toLowerCase() : age}`;
+  renderJobContacts(posting);
   renderOpenings(posting);
   renderActions(posting);
   dialog.showModal();

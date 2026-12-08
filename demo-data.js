@@ -57,6 +57,13 @@ const SAVED_JOBS = [
   ["Plaid Platypus Labs", "Machine Learning Intern", "computing", "Remote in USA"],
 ];
 
+// A new one for the top of the deck, at a company where the sample player knows someone.
+const NEW_JOB = ["Snickerdoodle Software", "Software Engineering Intern", "computing", "Chicago, IL"];
+const CONTACTS = [
+  ["Maya Chen", "Snickerdoodle Software", "Teaching assistant in my programming class"],
+  ["Jordan Lee", "Comet Cupcake Tech", "Met at the career fair"],
+];
+
 function daysBefore(now, days) {
   if (days === 0) return now;
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, 12);
@@ -167,6 +174,7 @@ export function buildDemo(now = new Date()) {
   const applied = Object.fromEntries(applications.map((application, index) => [`demo-applied-${index}`, application]));
   const saved = Object.fromEntries(SAVED_JOBS.map((_, index) => [`demo-saved-${index}`, daysBefore(now, index + 1).toISOString()]));
   const postings = [
+    samplePosting("demo-new", NEW_JOB, now),
     ...applications.map((application, index) => samplePosting(`demo-applied-${index}`, jobs[index], new Date(new Date(application.at).getTime() - 2 * 86400000))),
     ...SAVED_JOBS.map((job, index) => samplePosting(`demo-saved-${index}`, job, daysBefore(now, index + 4))),
   ];
@@ -190,6 +198,7 @@ export function buildDemo(now = new Date()) {
       appliedPostings: applied,
       savedPostings: saved,
       wallet,
+      contacts: Object.fromEntries(CONTACTS.map(([name, company, how], index) => [`demo-contact-${index}`, { name, company, how, addedAt: now.toISOString() }])),
       dailyPlan: { day: "", items: [], checked: [], doneDays },
       resume: {
         text: "Python, Java, JavaScript, SQL, machine learning, data analysis, Git",

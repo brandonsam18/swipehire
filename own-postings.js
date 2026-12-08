@@ -105,7 +105,8 @@ function plainWords(text, filler) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(filler, " ").split(" ").filter(Boolean);
 }
 
-const companyKey = (name) => plainWords(name, COMPANY_FILLER).join("");
+/** A company's name in a form to compare: "Google", "GOOGLE", and "Google LLC" are the same. */
+export const companyKey = (name) => plainWords(name, COMPANY_FILLER).join("");
 
 // Ignores the parts of a link that only track where it was clicked.
 function linkKey(url) {
