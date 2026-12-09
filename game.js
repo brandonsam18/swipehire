@@ -1,6 +1,7 @@
 // Game rules: XP, levels, streaks, daily quests, and trophies.
 // Everything is calculated from the player's saved activity, so un-marking an
 // application takes its XP back and nothing can get out of sync.
+import { sessionCoins } from "./apply-session.js";
 import { battleRewards } from "./bosses.js";
 import { DUEL_REWARD } from "./duels.js";
 import { PREP_REWARD, completedPrepCount } from "./prep.js";
@@ -304,6 +305,7 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     duelCoins: duelDays * DUEL_REWARD.coins,
     skillCoins: skillDays * SKILL_REWARD.coins,
     battleCoins: battles.coins,
+    sessionCoins: sessionCoins(applications),
     flawlessWins: battles.chests,
     weekly,
     weeklyCoins: weekly.challengesDone * WEEKLY_REWARD.coins,

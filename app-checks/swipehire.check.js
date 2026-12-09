@@ -336,3 +336,32 @@ test.describe("with no signal", () => {
     await context.setOffline(false);
   });
 });
+
+test("an apply session goes from one saved job to the next, and skipped ones stay saved", async ({ player, page }) => {
+  await page.goto("/?demo");
+  await player.ready();
+  await player.openTab("Browse");
+  await page.getByRole("tab", { name: "Saved" }).click();
+  const savedBefore = await page.locator("#posting-list .posting").count();
+  await page.getByRole("button", { name: /Start an apply session/ }).click();
+  const session = page.locator("#session-dialog");
+  const company = () => session.locator(".session-job-inner .company").textContent();
+
+  const first = await company();
+  await session.getByRole("link", { name: /^Apply to/ }).click();
+  await session.getByRole("button", { name: "Yes, next job →" }).click();
+  const skipped = await company();
+  expect(skipped).not.toBe(first);
+  await session.getByRole("button", { name: "Skip" }).click();
+  await session.getByRole("link", { name: /^Apply to/ }).click();
+  await session.getByRole("button", { name: "Yes, next job →" }).click();
+  await session.getByRole("button", { name: "Stop the session" }).click();
+
+  await expect(session).toContainText("2 applied");
+  await expect(session).toContainText("XP");
+  await expect(page.locator("#apply-check")).toBeHidden();
+  await player.expectNoSidewaysScroll();
+  await session.getByRole("button", { name: "Done" }).click();
+  await expect(page.locator("#posting-list .posting")).toHaveCount(savedBefore - 2);
+  await expect(page.locator("#posting-list")).toContainText(skipped);
+});

@@ -49,6 +49,7 @@ export function coinsEarned(progress) {
     (progress.duelCoins ?? 0) +
     (progress.skillCoins ?? 0) +
     (progress.battleCoins ?? 0) +
+    (progress.sessionCoins ?? 0) +
     (progress.weeklyCoins ?? 0)
   );
 }

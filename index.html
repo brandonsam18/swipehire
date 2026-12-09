@@ -418,6 +418,10 @@
           <button id="compare-button" class="button applied-button" type="button" hidden>⚖️ Compare offers</button>
           <button id="export-browse-button" class="button button-secondary" type="button">⬇️ Download spreadsheet</button>
         </div>
+        <div id="session-row" class="session-row" hidden>
+          <button id="session-start" class="button applied-button" type="button">⚡ Start an apply session</button>
+          <span class="own-row-hint">Go through your saved jobs one after another. From 3 in a row, each earns bonus coins.</span>
+        </div>
         <div id="season-note" class="season-note" hidden>
           <p id="season-note-text"></p>
           <button id="season-undo" class="button button-secondary" type="button">↩️ Go back to last season</button>
@@ -796,6 +800,34 @@
       <button id="home-screen-offer" class="button button-secondary" type="button" hidden>📲 Add to home screen</button>
       <a class="button button-secondary account-demo-link" href="?demo">👀 Open the demo</a>
       <button id="log-out-button" class="button button-secondary" type="button">Log out</button>
+    </dialog>
+
+    <dialog id="session-dialog" class="trophy-dialog session-dialog" aria-labelledby="session-heading">
+      <div class="dialog-header">
+        <h2 id="session-heading">⚡ Apply session</h2>
+        <button id="session-close" class="icon-button" type="button" aria-label="End the apply session">✕</button>
+      </div>
+      <p class="session-status"><span id="session-progress"></span> <span id="session-combo" class="session-combo"></span></p>
+      <div id="session-job">
+        <div id="session-job-card" class="session-job-card"></div>
+        <div class="session-actions">
+          <a id="session-apply" class="button applied-button" target="_blank" rel="noopener">Apply ↗</a>
+          <button id="session-answers" class="button button-secondary" type="button">📋 Answers</button>
+          <button id="session-skip" class="button button-secondary" type="button">Skip</button>
+        </div>
+      </div>
+      <div id="session-ask" class="session-ask" hidden>
+        <p id="session-ask-text" class="session-ask-text"></p>
+        <div class="session-actions">
+          <button id="session-yes" class="button applied-button" type="button">Yes, next job →</button>
+          <button id="session-no" class="button button-secondary" type="button">Not yet, keep it saved</button>
+        </div>
+      </div>
+      <div id="session-summary" class="session-summary" hidden>
+        <div id="session-summary-text"></div>
+        <button id="session-done" class="button applied-button" type="button">Done</button>
+      </div>
+      <button id="session-stop" class="link-button session-stop" type="button">Stop the session</button>
     </dialog>
 
     <dialog id="feedback-dialog" class="trophy-dialog feedback-dialog" aria-labelledby="feedback-heading">

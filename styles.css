@@ -6202,3 +6202,79 @@ body.splash-open {
 .boss-wall-empty {
   grid-column: 1 / -1;
 }
+
+/* ---------- Apply session ---------- */
+
+.session-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.session-dialog {
+  width: min(520px, calc(100vw - 24px));
+}
+
+.session-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.session-combo {
+  color: var(--accent);
+}
+
+.session-job-inner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.session-job-inner .title {
+  margin: 2px 0 8px;
+  font-size: 1.1rem;
+}
+
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.session-actions .button {
+  flex: 1 1 auto;
+  text-align: center;
+}
+
+.session-ask-text {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.session-summary p {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.session-summary p:first-child {
+  font-weight: 700;
+}
+
+.session-stop {
+  display: block;
+  margin: 16px auto 0;
+}

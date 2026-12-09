@@ -33,6 +33,8 @@ import { createReferralButton, openContacts, setUpContacts } from "./contacts-vi
 import { DEMO_USER, SAMPLE_SOURCE } from "./demo-data.js";
 import { demo, isDemo } from "./demo-mode.js";
 import { setUpHomeScreen, updateHomeScreenCard } from "./home-screen-view.js";
+import { renderSessionStart, setUpApplySession } from "./apply-session-view.js";
+import { sessionQueue } from "./apply-session.js";
 import { setUpFeedback, showOwnerTools } from "./feedback-view.js";
 import { createCalendarMenu, openDetails, setUpDetails, toggleBoss } from "./details-view.js";
 import { saveFile } from "./download.js";
@@ -455,10 +457,12 @@ function postingFacts(posting) {
   };
 }
 
-function markApplied(posting, at = new Date().toISOString()) {
+/** `session` is when the apply session it was made in started, if any (see apply-session.js). */
+function markApplied(posting, at = new Date().toISOString(), session = null) {
   const version = currentVersion(activity.resume);
   const application = {
     at,
+    ...(session ? { session } : {}),
     fresh: !isOwn(posting) && new Date(at).getTime() / 1000 - posting.date_posted < FRESH_POSTING_DAYS * 86400,
     ...postingFacts(posting),
     ...(version ? { resumeVersion: version.id } : {}),
@@ -1347,18 +1351,23 @@ function renderNudges() {
 
 // ---------- Today's plan (see daily-plan.js) ----------
 
-function planState() {
+// Saved postings still open and not applied to, one per role, newest first.
+function savedToApply() {
   const savedOpen = Object.keys(savedPostings)
     .map((id) => postingsById.get(id))
     .filter((posting) => posting?.active && !appliedPostings[posting.id] && !appliedOpening(posting))
     .sort((a, b) => b.date_posted - a.date_posted);
+  return oneCardPerRole(savedOpen);
+}
+
+function planState() {
   return {
     applied: seasonApplied(),
     appliedFor: (postingId) => {
       const posting = postingsById.get(postingId);
       return appliedPostings[postingId] ?? appliedPostings[posting && appliedOpening(posting)?.id];
     },
-    toApply: oneCardPerRole(savedOpen),
+    toApply: savedToApply(),
     isSoon: applySoon,
     savedDates: Object.values(savedPostings),
     seasonDone: Boolean(acceptedOffer(seasonApplied())),
@@ -1673,6 +1682,7 @@ function renderBrowse() {
   listMessage.hidden = matching.length > 0;
   listMessage.textContent = EMPTY_LIST_TEXT[statusFilter];
   renderSeasonNote();
+  renderSessionStart(statusFilter === "saved");
 }
 
 // Under Past seasons, when this one started, and a way back to the last one.
@@ -2300,6 +2310,36 @@ setUpApplyCheck({
   },
 });
 setUpPhoneLayout();
+setUpApplySession({
+  queue: () => sessionQueue(savedToApply(), applySoon),
+  createJobCard: (posting) => {
+    const card = createElement("div", "session-job-inner");
+    const info = createElement("div", "posting-info");
+    // Only what matters while applying, so the buttons fit on a small phone.
+    const tags = createElement("div", "tags");
+    const locations = roleLocations(posting, openingsOf(posting));
+    if (locations.length > 0) tags.append(createTag(locations.length > 2 ? `${locations[0]} +${locations.length - 1} more` : locations.join(" · ")));
+    if (applySoon(posting)) tags.append(createTag(`⏳ Apply soon · ${ageText(postingAgeInDays(posting))}`, "tag-warning"));
+    info.append(createElement("p", "company", posting.company_name), createJobTitle("h3", "title", posting), tags);
+    card.append(createAvatar(posting), info);
+    return card;
+  },
+  apply: (posting, session, event) => {
+    if (isSample(posting)) event.preventDefault();
+    if (!(posting.id in appliedPostings)) {
+      markApplied(posting, new Date().toISOString(), session);
+      afterActivityChange();
+    }
+    if (isSample(posting)) showToast(`👀 ${posting.company_name} is made up for the demo, so there's no job site to open.`, "info");
+  },
+  takeBack: (id) => {
+    if (id in appliedPostings) moveBackToSaved(id);
+  },
+  openAnswers,
+  applied: () => appliedPostings,
+  earned: (application) => ({ xp: applicationXp(application), coins: applicationCoins(application) }),
+  celebrate: burstConfetti,
+});
 setUpPlan({
   postingFor: ({ postingId, application }) => postingFor(postingId, application ?? {}),
   canOpen: (row) => row.kind !== "apply" || postingsById.has(row.postingId),
