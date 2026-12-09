@@ -74,6 +74,7 @@ import { closeCards, createAlbumCard, revealCard, setUpRejectionCards } from "./
 import { openResume, openResumeVersions, refreshResume, setUpResume } from "./resume-view.js";
 import { matchPosting, resumeSkills, stateCodeFrom } from "./resume.js";
 import { currentVersion, versionStats } from "./resume-versions.js";
+import { linkRepeats } from "./repeats.js";
 import { groupByRole, handledRoles, oneCardPerRole, roleKeyOf, roleLocations } from "./role-cards.js";
 import { ROLES, roleIdsOf } from "./roles.js";
 import { SCHOOL_YEARS, excludedForYear, isUnderclassPick, yearInfo } from "./school-year.js";
@@ -1859,6 +1860,7 @@ function refillFilterOptions() {
 // Puts a set of open postings in the deck and lists.
 function useOpenPostings(openPostings) {
   allPostings = [...openPostings, ...(demo?.postings ?? [])].map(enrichPosting).filter((posting) => posting.active).sort((a, b) => b.date_posted - a.date_posted);
+  linkRepeats([...closedPostings, ...allPostings]);
   openRoles = groupByRole(allPostings);
   postingsById = new Map([...closedPostings, ...allPostings].map((posting) => [posting.id, posting]));
   clearMatches();
@@ -1895,6 +1897,7 @@ async function loadClosedPostings() {
     return; // Saved and applied postings still show while open; closed ones just won't be listed this time.
   }
   closedPostingsLoaded = true;
+  linkRepeats([...closedPostings, ...allPostings]);
   for (const posting of closedPostings) if (!postingsById.has(posting.id)) postingsById.set(posting.id, posting);
   updatePlaces();
   announceClosedSavedPostings();

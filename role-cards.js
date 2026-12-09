@@ -37,25 +37,35 @@ export function groupByRole(postings) {
   return roles;
 }
 
+// A job listed by both sources shows as its SimplifyJobs posting (see repeats.js).
+const isRepeat = (posting) => Boolean(posting.ownRoleKey) && posting.ownRoleKey !== posting.roleKey;
+
 /**
  * One posting per role, in the list's order: the first that fits, unless
- * `prefer(posting)` picks out another from the list.
+ * `prefer(posting)` picks out another from the list, or the first is a repeat.
  */
 export function oneCardPerRole(postings, prefer = () => false) {
   const cards = new Map();
   for (const posting of postings) {
     const current = cards.get(posting.roleKey);
-    if (!current || (!prefer(current) && prefer(posting))) cards.set(posting.roleKey, posting);
+    const better = prefer(posting) || (isRepeat(current ?? {}) && !isRepeat(posting));
+    if (!current || (!prefer(current) && better)) cards.set(posting.roleKey, posting);
   }
   return [...cards.values()];
 }
 
-/** The role keys the player is done with: passed on, applied to, or with a posting they've saved that's still open. */
+/**
+ * The role keys the player is done with: passed on, applied to, or with a posting
+ * they've saved that's still open. Being done with a repeat means being done with the job.
+ */
 export function handledRoles({ applied, saved, passed }, postingsById) {
   const handled = new Set(Object.keys(passed));
   for (const id of [...Object.keys(applied), ...Object.keys(passed)]) {
-    const key = applied[id]?.roleKey ?? postingsById.get(id)?.roleKey;
-    if (key) handled.add(key);
+    // An application saved the key from when it was made, which a repeat has since changed.
+    for (const key of [applied[id]?.roleKey, postingsById.get(id)?.roleKey]) if (key) handled.add(key);
+  }
+  for (const posting of postingsById.values()) {
+    if (isRepeat(posting) && handled.has(posting.ownRoleKey)) handled.add(posting.roleKey);
   }
   for (const id of Object.keys(saved)) {
     const posting = postingsById.get(id);
