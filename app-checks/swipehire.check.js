@@ -270,3 +270,28 @@ test("a new season clears Browse and Today's plan, keeps level and coins, and Un
   await expect(page.locator(".pipeline-chip").first()).toHaveText("All 42");
   await expect(page.locator("#plan-line")).toContainText("Season complete");
 });
+
+test("a hunt without an offer can start a new season from Stats, and go back", async ({ player, page }) => {
+  await page.goto("/?demo");
+  await player.ready();
+  const [level, coins] = [await page.locator("#level-button").textContent(), await player.coins()];
+  await player.openTab("Stats");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#stats-content").getByRole("button", { name: "Start a new season" }).click();
+  await player.openTab("Browse");
+  await page.getByRole("tab", { name: /Applied/ }).click();
+  await expect(page.locator(".pipeline-chip").first()).toHaveText("All 0");
+  await expect(page.locator("#level-button")).toHaveText(level);
+  expect(await player.coins(), "coins").toBe(coins);
+  await page.getByRole("button", { name: "📦 Past seasons 42" }).click();
+  await player.press("↩️ Go back to last season");
+  await expect(page.locator(".pipeline-chip").first()).toHaveText("All 42");
+});
+
+test("a new player can't start a new season from Stats", async ({ player, page }) => {
+  await player.start();
+  await player.press("Mark applied");
+  await player.openTab("Stats");
+  await expect(page.locator("#stats-content")).toContainText("Applications");
+  await expect(page.getByRole("button", { name: "Start a new season" })).toHaveCount(0);
+});

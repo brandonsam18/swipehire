@@ -131,6 +131,8 @@ const CLOSED_NOTICE_NAMES = 2;
 const AGING_POSTING_WEEKS = 6;
 // After this many swipes, phones drop the how-to line above the deck to save room.
 const SWIPES_TO_LEARN = 5;
+// A new season without an offer needs this many applications, so a new player can't clear their list by accident.
+const MIN_SEASON_APPLICATIONS = 10;
 const PAGE_SIZE = 50;
 const SKELETON_CARD_COUNT = 6;
 // Smaller icons are blurry when scaled up, so those companies keep their letter.
@@ -906,7 +908,8 @@ function renderCurrentStats() {
   } else if (statsSection === "improve") {
     renderImprove(stats, { skillsCard: createSkillsCard(), resumes, openVersions: openResumeVersions });
   } else {
-    renderProgress(stats, progress, beatenBosses(appliedPostings).length);
+    const canStartSeason = Object.keys(seasonApplied()).length >= MIN_SEASON_APPLICATIONS;
+    renderProgress(stats, progress, beatenBosses(appliedPostings).length, { startSeason: canStartSeason ? startNewSeason : null });
   }
 }
 
@@ -1569,9 +1572,10 @@ function afterSeasonChange() {
   renderUpcoming();
 }
 
-// A clean slate for next year's hunt; last season's applications move to Past seasons.
+// A clean slate for next year's hunt, after an offer or not; last season's applications move to Past seasons.
 function startNewSeason() {
-  if (!window.confirm("Start a new season? Your applications move to 📦 Past seasons in Browse, and Today's plan starts asking you to apply again. Your level, coins, and trophies stay.")) return;
+  const ending = acceptedOffer(seasonApplied()) ? "" : " Every application taught you something, and this one will go better.";
+  if (!window.confirm(`Start a new season?${ending} Your applications move to 📦 Past seasons in Browse, and Today's plan starts asking you to apply again. Your level, coins, and trophies stay.`)) return;
   activity.seasons = withNewSeason(activity.seasons);
   planDialog.close();
   detailsDialog.close();

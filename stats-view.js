@@ -159,7 +159,18 @@ export function renderSectionButtons(current, withNews, choose) {
 }
 
 /** The Progress section, from computeStats() and the player's streaks. */
-export function renderProgress(stats, { currentStreak, bestStreak }, bossesBeaten) {
+// A fresh start for a hunt that's over, offer or not (see seasons.js).
+function createSeasonCard(startSeason) {
+  const card = createCard("🌱 Hunt over?", "Start a new season for next year's internships. Every application taught you something. Your level, coins, and trophies come with you, and this season's applications move to 📦 Past seasons in Browse.");
+  const start = createElement("button", "button button-secondary", "🌱 Start a new season");
+  start.type = "button";
+  start.addEventListener("click", startSeason);
+  card.append(start);
+  return card;
+}
+
+/** `startSeason` is null until there have been enough applications for a new season to make sense. */
+export function renderProgress(stats, { currentStreak, bestStreak }, bossesBeaten, { startSeason = null } = {}) {
   if (stats.total === 0) {
     const empty = createElement("div", "stats-empty");
     empty.append(
@@ -199,7 +210,7 @@ export function renderProgress(stats, { currentStreak, bestStreak }, bossesBeate
   );
   facts.append(factTiles);
 
-  statsContent.replaceChildren(tiles, createWeeklyChart(stats.weeks), pipeline, facts);
+  statsContent.replaceChildren(tiles, createWeeklyChart(stats.weeks), pipeline, facts, ...(startSeason ? [createSeasonCard(startSeason)] : []));
 }
 
 export function renderCollection(questMap, albumCard) {
