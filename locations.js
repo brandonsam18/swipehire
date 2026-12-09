@@ -39,7 +39,11 @@ export const METRO_AREAS = [
   {
     id: "nyc",
     name: "New York City area",
-    places: ["NYC", "New York, NY", "Brooklyn, NY", "Jersey City, NJ", "Hoboken, NJ", "Newark, NJ", "Stamford, CT"],
+    // Adzuna names the city "New York" (with no state) or by its boroughs.
+    places: [
+      "NYC", "New York", "New York, NY", "New York City, NY", "Manhattan, NY", "Brooklyn, NY", "Queens, NY", "Bronx, NY",
+      "Staten Island, NY", "Jersey City, NJ", "Hoboken, NJ", "Newark, NJ", "Stamford, CT",
+    ],
   },
   {
     id: "chicagoland",

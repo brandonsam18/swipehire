@@ -23,6 +23,15 @@ test("a posting's places come from its locations, and a nationwide one doesn't c
   assert.deepEqual(placesIn([]), []);
 });
 
+test("every way the sources write New York City counts as New York City", () => {
+  for (const place of ["NYC", "New York", "New York, NY", "Manhattan, NY", "Queens, NY", "Bronx, NY", "Staten Island, NY"]) {
+    assert.equal(metroIdOf(place), "nyc", place);
+    assert.equal(stateCodeOf(place), "NY", place);
+  }
+  // Elsewhere in the state isn't the city.
+  assert.equal(metroIdOf("Rochester, NY"), null);
+});
+
 test("Washington, D.C. counts as DC", () => {
   assert.equal(stateCodeOf("Washington, D.C."), "DC");
   assert.equal(metroIdOf("Washington, D.C."), "dc");
