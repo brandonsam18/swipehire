@@ -214,3 +214,33 @@ test("two offers show side by side with total pay on top, and last after a reloa
   const extra = await compare.evaluate((element) => element.scrollWidth - element.clientWidth);
   expect(extra, "pixels the panel is too wide").toBeLessThanOrEqual(0);
 });
+
+test("accepting an offer ends the season, and Undo puts everything back", async ({ player, page }) => {
+  await page.goto("/?demo");
+  await player.ready();
+  const planLine = page.locator("#plan-line");
+  const planBefore = await planLine.textContent();
+  await expect(page.locator(".upcoming-item", { hasText: "Answer offer" })).toHaveCount(2);
+  await player.openTab("Browse");
+  await page.getByRole("tab", { name: /Applied/ }).click();
+  await page.locator(".pipeline-chip.stage-offer").click();
+  const details = page.locator("#details-dialog");
+  await page.locator(".details-button").first().click();
+  await details.getByRole("button", { name: "I accepted this offer" }).click();
+  await expect(details).toContainText("You accepted this offer!");
+  await expect(page.locator(".toast", { hasText: "Hired!" })).toHaveCount(1);
+  await expect(planLine).toContainText("Season complete");
+  await expect(page.locator(".upcoming-item", { hasText: "Answer offer" })).toHaveCount(0);
+
+  // The other offer has a message turning it down.
+  await details.getByRole("button", { name: "Done" }).click();
+  await page.locator(".details-button").nth(1).click();
+  await expect(details.getByRole("textbox", { name: /Message turning down/ })).toHaveValue(/respectfully declining/);
+  await details.getByRole("button", { name: "Done" }).click();
+
+  await page.locator(".details-button").first().click();
+  await details.getByRole("button", { name: "Undo accepting" }).click();
+  await expect(details.getByRole("button", { name: "I accepted this offer" })).toBeVisible();
+  await expect(planLine).toHaveText(planBefore);
+  await expect(page.locator(".upcoming-item", { hasText: "Answer offer" })).toHaveCount(2);
+});

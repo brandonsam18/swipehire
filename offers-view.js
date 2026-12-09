@@ -1,12 +1,14 @@
 // Offers on screen: the Offer section in an application's Details panel, and
 // the Compare offers panel with two offers side by side (see offers.js).
-import { compareOffers, currentOffers, describeTotal, offerFields, offerOf, payDifference, readNumber } from "./offers.js";
+import { copyText } from "./answers-view.js";
+import { acceptedOffer, compareOffers, currentOffers, describeTotal, offerFields, offerOf, payDifference, readNumber } from "./offers.js";
 
 const SIDES = [0, 1];
 
 const section = document.getElementById("details-offer");
 const fields = document.getElementById("offer-fields");
 const totalText = document.getElementById("offer-total");
+const decision = document.getElementById("offer-decision");
 const dialog = document.getElementById("compare-dialog");
 const picks = document.getElementById("compare-picks");
 const summary = document.getElementById("compare-summary");
@@ -63,6 +65,72 @@ function createField(field, offer, save) {
   return label;
 }
 
+function button(text, className, onClick) {
+  const element = createElement("button", `button ${className}`, text);
+  element.type = "button";
+  element.addEventListener("click", onClick);
+  return element;
+}
+
+function createCopyButton(text, getMessage, label) {
+  const copy = button(text, "button-secondary", async () => {
+    const copied = await copyText(getMessage());
+    copy.textContent = copied ? "✓ Copied" : "Couldn't copy";
+    setTimeout(() => {
+      copy.textContent = text;
+    }, 2000);
+  });
+  copy.setAttribute("aria-label", label);
+  return copy;
+}
+
+// A message turning down an offer, which can be changed before copying.
+function createDeclineBox(postingId) {
+  const box = createElement("div", "offer-decline");
+  const { company_name: company } = app.postingFor(postingId, app.applied()[postingId]);
+  const message = createElement("textarea", "answer-text");
+  message.rows = 8;
+  message.value = app.declineMessageFor(postingId);
+  message.setAttribute("aria-label", `Message turning down ${company}`);
+  box.append(
+    createElement("p", "offer-decision-title", "Turn this one down kindly"),
+    createElement("p", "answers-warning", "Change anything you like, then copy it into an email to your recruiter."),
+    message,
+    createCopyButton("📋 Copy message", () => message.value, `Copy the message turning down ${company}`),
+  );
+  return box;
+}
+
+// Accepting this offer, or (once another is accepted) turning this one down.
+function renderDecision(postingId, rerender) {
+  const accepted = acceptedOffer(app.applied());
+  const accept = (isAccepting) => {
+    app.accept(postingId, isAccepting);
+    rerender();
+  };
+  if (accepted?.postingId === postingId) {
+    const others = currentOffers(app.applied()).filter((offer) => offer.postingId !== postingId);
+    const done = createElement("div", "offer-accepted");
+    done.append(createElement("p", "offer-decision-title", "🎓 You accepted this offer!"), button("Undo accepting", "button-secondary", () => accept(false)));
+    const copies = others.map(({ postingId: otherId, application }) => {
+      const { company_name: company } = app.postingFor(otherId, application);
+      return createCopyButton(`📋 Message turning down ${company}`, () => app.declineMessageFor(otherId), `Copy a message turning down ${company}`);
+    });
+    decision.replaceChildren(done, ...(copies.length > 0 ? [createElement("p", "answers-warning", "Let your other offers know:"), ...copies] : []));
+    return;
+  }
+  // Once another offer is accepted, turning this one down comes first.
+  const acceptText = accepted ? "Accept this one instead" : "✅ I accepted this offer";
+  const acceptButton = button(acceptText, accepted ? "button-secondary" : "applied-button", () => {
+    if (accepted) {
+      const { company_name: company } = app.postingFor(accepted.postingId, accepted.application);
+      if (!window.confirm(`You accepted ${company}. Accept this one instead?`)) return;
+    }
+    accept(true);
+  });
+  decision.replaceChildren(...(accepted ? [createDeclineBox(postingId), acceptButton] : [acceptButton]));
+}
+
 /**
  * Fills in the Offer section, shown only while the application is at the Offer stage.
  * @param application returns the latest copy of the open application
@@ -89,6 +157,7 @@ export function renderOfferSection({ postingId, posting, application, changed })
   };
   renderFields();
   renderTotal(offerOf(application(), posting));
+  renderDecision(postingId, () => renderOfferSection({ postingId, posting, application, changed }));
   const canCompare = offers.length > 1;
   document.getElementById("offer-compare-button").hidden = !canCompare;
   document.getElementById("offer-compare-hint").hidden = canCompare;
@@ -174,7 +243,9 @@ export function openCompare(firstId) {
 /**
  * Wires up offers. `applied()` returns the applications by posting id;
  * `postingFor(id, application)` the posting, even one that has left the data;
- * `openApplication(id)` and `closeDetails()` open and close the Details panel.
+ * `openApplication(id)` and `closeDetails()` open and close the Details panel;
+ * `accept(id, accepted)` accepts an offer or takes it back; `declineMessageFor(id)`
+ * is a message turning that offer down.
  */
 export function setUpOffers(appHooks) {
   app = appHooks;

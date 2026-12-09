@@ -57,9 +57,9 @@ export function offerOf(application, posting) {
   return { paid: PAY_KINDS[0].id, hours: DEFAULT_HOURS, location, ...application.offer };
 }
 
-/** Whether the player typed anything about an offer. */
+/** Whether the player typed anything about an offer, or accepted it. */
 export function hasOfferDetails(application) {
-  return Object.entries(application?.offer ?? {}).some(([id, value]) => id !== "paid" && value.trim());
+  return Boolean(application?.accepted) || Object.entries(application?.offer ?? {}).some(([id, value]) => id !== "paid" && value.trim());
 }
 
 function offerNumbers(offer) {
@@ -169,4 +169,25 @@ export function payDifference(offers, names) {
   const better = higher(totals);
   const about = offers.some((offer) => payKind(offer).id === "month") ? "about " : "";
   return better === null ? `Both pay ${about}the same in total.` : `${names[better]} pays ${about}${dollars(Math.abs(totals[0] - totals[1]))} more in total.`;
+}
+
+/** Whether this is the offer the player accepted. Moving it off the Offer stage takes that back too. */
+export function isAcceptedOffer(application) {
+  return Boolean(application?.accepted) && currentStage(application) === "offer";
+}
+
+/** The accepted offer as { postingId, application }, or null while the player is still looking. */
+export function acceptedOffer(applied) {
+  const found = Object.entries(applied).find(([, application]) => isAcceptedOffer(application));
+  return found ? { postingId: found[0], application: found[1] } : null;
+}
+
+/** A polite message turning down an offer, ready to paste into an email. */
+export function declineMessage({ company, role, name }) {
+  return [
+    "Hi,",
+    `Thank you so much for the offer for the ${role} position at ${company}. After a lot of thought, I've decided to accept another offer, so I'm respectfully declining this one.`,
+    "I really enjoyed getting to know the team, and I hope our paths cross again.",
+    `Best,\n${name?.trim() || "[Your name]"}`,
+  ].join("\n\n");
 }

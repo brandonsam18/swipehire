@@ -58,7 +58,7 @@ import { createJobDetailsButton, openJobDetails, setUpJobDetails } from "./job-d
 import { METRO_AREAS, STATE_NAMES, isRemoteUs, metroIdOf, stateCodeOf } from "./locations.js";
 import { guessCompanyDomain, logoUrl } from "./logos.js";
 import { canGhost, followUpNudges, ghostable, withFollowUp, withRemindersOff, withSnooze } from "./nudges.js";
-import { currentOffers, hasOfferDetails } from "./offers.js";
+import { acceptedOffer, currentOffers, declineMessage, hasOfferDetails } from "./offers.js";
 import { setUpOffers } from "./offers-view.js";
 import { openOwnPosting, setUpOwnPostings } from "./own-postings-view.js";
 import { OWN_SOURCE, ownPosting, similarPostings } from "./own-postings.js";
@@ -1317,7 +1317,8 @@ function createFollowUpButtons({ postingId, application }) {
 
 // Applications that have been quiet for two weeks.
 function renderNudges() {
-  const nudges = followUpNudges(appliedPostings);
+  // Following up doesn't matter once an offer is accepted.
+  const nudges = acceptedOffer(appliedPostings) ? [] : followUpNudges(appliedPostings);
   document.getElementById("nudges").hidden = nudges.length === 0;
   document.getElementById("nudge-list").replaceChildren(
     ...nudges.map((nudge) => {
@@ -1345,7 +1346,14 @@ function planState() {
     toApply: oneCardPerRole(savedOpen),
     isSoon: applySoon,
     savedDates: Object.values(savedPostings),
+    seasonDone: Boolean(acceptedOffer(appliedPostings)),
   };
+}
+
+// The accepted offer's company, for the line that replaces Today's plan.
+function planOptions() {
+  const accepted = acceptedOffer(appliedPostings);
+  return { acceptedCompany: accepted && postingFor(accepted.postingId, accepted.application).company_name };
 }
 
 /**
@@ -1359,12 +1367,12 @@ function refreshPlan() {
   if (showingArrived) {
     // The other device already worked out whether today is done. Saving this device's
     // answer too could have the two correcting each other forever.
-    renderPlan(planRows(updatedPlan(activity.plan, state), state));
+    renderPlan(planRows(updatedPlan(activity.plan, state), state), planOptions());
     return;
   }
   const daysBefore = activity.plan.doneDays.length;
   activity.plan = updatedPlan(activity.plan, state);
-  renderPlan(planRows(activity.plan, state));
+  renderPlan(planRows(activity.plan, state), planOptions());
   const daysDone = activity.plan.doneDays.length;
   if (daysDone === daysBefore) return;
   saveActivity();
@@ -1446,7 +1454,7 @@ function listHeading(title, subtitle) {
 // after a line about saved postings that may close soon.
 function renderUpcoming() {
   const upcoming = upcomingEvents(appliedPostings);
-  const soonCount = postingsLoaded ? applySoonCount() : 0;
+  const soonCount = postingsLoaded && !acceptedOffer(appliedPostings) ? applySoonCount() : 0;
   renderSavedTab();
   document.getElementById("upcoming").hidden = upcoming.length === 0 && soonCount === 0;
   document.getElementById("upcoming-list").replaceChildren(
@@ -1499,6 +1507,8 @@ function withEarlierBossBeaten(application, nextStage) {
 function changeStage(posting, stageId) {
   const before = appliedPostings[posting.id];
   const after = withStage(withEarlierBossBeaten(before, stageId), stageId);
+  // Leaving the Offer stage takes back accepting it.
+  if (stageId !== "offer") delete after.accepted;
   appliedPostings[posting.id] = after;
   const stage = stageById(stageId);
   const newlyReached = !before.reached?.[stageId] && after.reached[stageId];
@@ -1521,6 +1531,24 @@ function changeStage(posting, stageId) {
     const boss = bossFor(posting.id, stageId, posting.company_name);
     showToast(`${boss.icon} ${boss.name} appears! Prep to weaken it.`, "trophy");
   }
+}
+
+// Accepting an offer ends the season: the biggest celebration, and no more asking to apply.
+function acceptOffer(postingId, accepted) {
+  const company = postingFor(postingId, appliedPostings[postingId]).company_name;
+  for (const application of Object.values(appliedPostings)) delete application.accepted;
+  if (accepted) appliedPostings[postingId].accepted = new Date().toISOString();
+  afterActivityChange();
+  refreshPlan();
+  renderNudges();
+  renderUpcoming();
+  if (!accepted) {
+    showToast(`Took back accepting ${company}. Good luck with the rest of your hunt!`, "info");
+    return;
+  }
+  burstConfetti(400);
+  playCelebration(activity.wallet.celebration);
+  showToast(`🎓 You accepted ${company}! Season complete. Congratulations!`, "trophy");
 }
 
 // Also works after the posting has left the data.
@@ -2182,7 +2210,17 @@ setUpDuels({
   },
 });
 document.getElementById("duel-button").addEventListener("click", () => openDuel({ fieldId: mainField(Object.values(appliedPostings)) }));
-setUpOffers({ applied: () => appliedPostings, postingFor, openApplication, closeDetails: () => detailsDialog.close() });
+setUpOffers({
+  applied: () => appliedPostings,
+  postingFor,
+  openApplication,
+  closeDetails: () => detailsDialog.close(),
+  accept: acceptOffer,
+  declineMessageFor: (postingId) => {
+    const { company_name: company, title: role } = postingFor(postingId, appliedPostings[postingId]);
+    return declineMessage({ company, role, name: activity.answers.profile.name });
+  },
+});
 setUpDetails({
   changed: () => {
     renderUpcoming();

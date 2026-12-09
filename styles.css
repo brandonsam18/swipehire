@@ -1922,6 +1922,44 @@ kbd {
   font-size: 1.1rem;
 }
 
+.offer-decision {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.offer-decision .button {
+  white-space: normal;
+}
+
+.offer-decision-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.offer-accepted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+
+.offer-decline {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.offer-decline .answers-warning {
+  margin: 0;
+}
+
 .compare-dialog {
   width: min(600px, calc(100vw - 32px));
 }

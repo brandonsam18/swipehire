@@ -138,6 +138,7 @@ export const ACHIEVEMENTS = [
   { id: "first-interview", icon: "🎤", name: "First Interview", description: "Land an interview", xp: 150, earned: (s) => s.reached.interview >= 1 },
   { id: "challenge-champion", icon: "⚔️", name: "Challenge Champion", description: "Win a friend challenge", xp: 150, earned: (s) => s.challengeWins >= 1 },
   { id: "offer-unlocked", icon: "🏅", name: "Offer Unlocked", description: "Get an internship offer", xp: 500, earned: (s) => s.reached.offer >= 1 },
+  { id: "hired", icon: "🎓", name: "Hired!", description: "Accept an internship offer", xp: 1000, earned: (s) => s.acceptedOffers >= 1 },
   ...REGIONS.map(({ id, icon, name, states }) => ({
     id: `region-${id}`,
     icon,
@@ -235,6 +236,8 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     roleIds: new Set(applications.flatMap((application) => application.roleIds ?? [])),
     metroIds: new Set(applications.flatMap((application) => application.metroIds ?? [])),
     regionIds: clearedRegions(applications),
+    // At the Offer stage and accepted (see offers.js, which can't be imported here).
+    acceptedOffers: applications.filter((application) => application.accepted && currentStage(application) === "offer").length,
     bestStreak,
     challengeWins,
     // How many applications have ever reached each stage.

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { upcomingEvents } from "../application-details.js";
-import { compareOffers, currentOffers, describeTotal, hasOfferDetails, offerFields, offerOf, payDifference, readNumber, totalPay, weeklyPay } from "../offers.js";
+import { computeProgress } from "../game.js";
+import { acceptedOffer, compareOffers, currentOffers, declineMessage, describeTotal, hasOfferDetails, offerFields, offerOf, payDifference, readNumber, totalPay, weeklyPay } from "../offers.js";
 
 const ACORN = { pay: "30", hours: "40", weeks: "12", housing: "3,000", location: "Chicago, IL", start: "2027-05-24", answerBy: "2026-12-18" };
 const BISCUIT = { pay: "$34.50", hours: "40", weeks: "10" };
@@ -88,4 +89,30 @@ test("an offer's answer-by date is in Upcoming through the end of that day", () 
   const lastEvening = upcomingEvents(applied, new Date(2026, 11, 18, 22, 0));
   assert.deepEqual(lastEvening.map((item) => [item.postingId, item.event.type]), [["acorn", "answer-by"]]);
   assert.equal(upcomingEvents(applied, new Date(2026, 11, 19, 0, 5)).length, 0);
+});
+
+test("accepting an offer counts only while it's at the Offer stage", () => {
+  const applied = { acorn: { stage: "offer", accepted: "2026-12-09T12:00:00.000Z" }, biscuit: { stage: "offer" } };
+  assert.equal(acceptedOffer(applied).postingId, "acorn");
+  assert.equal(acceptedOffer({ ...applied, acorn: { ...applied.acorn, stage: "rejected" } }), null);
+  assert.equal(acceptedOffer({}), null);
+});
+
+test("accepting earns the private Hired! trophy, and taking it back takes the trophy away", () => {
+  const hired = (applications) => computeProgress(applications, []).achievements.find((trophy) => trophy.id === "hired").unlocked;
+  const offer = { at: "2026-12-01T12:00:00.000Z", stage: "offer", reached: { offer: "2026-12-05T12:00:00.000Z" } };
+  assert.equal(hired([offer]), false);
+  assert.equal(hired([{ ...offer, accepted: "2026-12-09T12:00:00.000Z" }]), true);
+});
+
+test("once an offer is accepted, no answer-by dates are left in Upcoming", () => {
+  const applied = { acorn: { stage: "offer", offer: ACORN, accepted: "2026-12-09T12:00:00.000Z" }, biscuit: { stage: "offer", offer: { answerBy: "2026-12-20" } } };
+  assert.equal(upcomingEvents(applied, new Date(2026, 11, 10)).length, 0);
+});
+
+test("the message turning an offer down names the company, the role, and the player", () => {
+  const message = declineMessage({ company: "Biscuit Bank", role: "Accounting Intern", name: "Brandon Sam" });
+  assert.match(message, /offer for the Accounting Intern position at Biscuit Bank/);
+  assert.match(message, /Best,\nBrandon Sam$/);
+  assert.match(declineMessage({ company: "A", role: "B", name: " " }), /\[Your name\]$/);
 });

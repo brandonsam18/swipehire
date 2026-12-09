@@ -20,7 +20,7 @@ const MEDALS = ["🥇", "🥈", "🥉"];
 
 // Trophies that would tell friends how far applications got, or where the player
 // applied. Brandon chose to keep these private; they never go on the score card.
-export const PRIVATE_TROPHY_IDS = ["first-assessment", "first-interview", "offer-unlocked", "chicago-local", ...REGIONS.map((region) => `region-${region.id}`)];
+export const PRIVATE_TROPHY_IDS = ["first-assessment", "first-interview", "offer-unlocked", "hired", "chicago-local", ...REGIONS.map((region) => `region-${region.id}`)];
 export const SHAREABLE_TROPHIES = ACHIEVEMENTS.filter((trophy) => !PRIVATE_TROPHY_IDS.includes(trophy.id));
 
 /** The privacy note shown before a player sets up Friends. */

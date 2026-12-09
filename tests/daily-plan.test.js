@@ -100,3 +100,21 @@ test("each finished day earns XP and coins, and guest days move into an account 
   assert.deepEqual(mergePlans(account, { ...emptyPlan(), doneDays: ["2026-12-05", "2026-12-06"] }).doneDays, ["2026-12-06", "2026-12-05"]);
   assert.deepEqual(mergePlans(undefined, null), emptyPlan());
 });
+
+test("after accepting an offer, the plan keeps only dates, and an empty one never counts as done", () => {
+  const applied = {
+    meta: { at: recently, events: [{ id: "e1", type: "interview", at: "2026-12-07T14:00" }] },
+    quiet: { at: new Date(2026, 9, 1).toISOString() },
+  };
+  const state = stateWith({ applied, toApply: saved("a", "b") });
+  const morningPlan = updatedPlan(emptyPlan(), state, now);
+  const doneState = { ...state, seasonDone: true };
+  const acceptedPlan = updatedPlan(morningPlan, doneState, now);
+  assert.deepEqual(summary(acceptedPlan, doneState), ["date meta"]);
+  assert.deepEqual(summary(updatedPlan(acceptedPlan, state, now), state), summary(morningPlan, state), "taking it back brings the rest back");
+
+  const nothing = { ...stateWith({ toApply: saved("a") }), seasonDone: true };
+  const plan = updatedPlan(emptyPlan(), nothing, now);
+  assert.deepEqual(planRows(plan, nothing, now), []);
+  assert.deepEqual(plan.doneDays, []);
+});

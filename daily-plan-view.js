@@ -58,13 +58,22 @@ function createRow(row) {
   return item;
 }
 
-/** Redraws the line and the panel. */
-export function renderPlan(rows) {
+/** Redraws the line and the panel. With an accepted offer, the line says the season is over; dates already set stay on it. */
+export function renderPlan(rows, { acceptedCompany = null } = {}) {
+  if (acceptedCompany && rows.length === 0) {
+    line.hidden = false;
+    line.classList.add("done");
+    line.textContent = `🎓 Season complete: you accepted ${acceptedCompany}!`;
+    document.getElementById("plan-note").textContent = "Nothing to do. Swipe anytime if you want to keep looking, or change the offer's stage to start your hunt again.";
+    document.getElementById("plan-list").replaceChildren();
+    return;
+  }
   const left = rows.filter((row) => !row.done).length;
   const things = `${left} ${left === 1 ? "thing" : "things"}`;
   line.hidden = false;
   line.classList.toggle("done", left === 0);
-  if (left === 0) line.textContent = "☀️ Today's plan: all done ✓";
+  if (acceptedCompany) line.textContent = `🎓 Season complete · ${left === 0 ? "all done today ✓" : `${things} left today`}`;
+  else if (left === 0) line.textContent = "☀️ Today's plan: all done ✓";
   else line.textContent = left === rows.length ? `☀️ Today: ${things} to do` : `☀️ Today: ${things} left`;
   document.getElementById("plan-note").textContent =
     left === 0

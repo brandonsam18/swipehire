@@ -3,7 +3,7 @@
 // ("2026-12-10T14:00", the format of a date-and-time input), so an interview
 // at 2 PM stays at 2 PM on every device.
 import { currentStage } from "./game.js";
-import { hasOfferDetails } from "./offers.js";
+import { acceptedOffer, hasOfferDetails } from "./offers.js";
 
 export const EVENT_TYPES = [
   { id: "assessment", icon: "📝", name: "Online assessment" },
@@ -54,8 +54,10 @@ function answerByEvents(postingId, application) {
  */
 export function upcomingEvents(appliedPostings, now = new Date(), limit = UPCOMING_LIMIT) {
   const upcoming = [];
+  // Once an offer is accepted, there's no offer left to answer.
+  const deciding = !acceptedOffer(appliedPostings);
   for (const [postingId, application] of Object.entries(appliedPostings)) {
-    for (const event of [...(application.events ?? []), ...answerByEvents(postingId, application)]) {
+    for (const event of [...(application.events ?? []), ...(deciding ? answerByEvents(postingId, application) : [])]) {
       const time = new Date(event.until ?? event.at);
       if (!event.at || Number.isNaN(time.getTime()) || time < now) continue;
       upcoming.push({ postingId, application, event, time });

@@ -50,6 +50,8 @@ function dateItems({ applied }, now) {
 
 function pickItems(state, now) {
   const dates = dateItems(state, now);
+  // With an offer accepted, the hunt is over: only dates already set are left.
+  if (state.seasonDone) return dates;
   const datedIds = new Set(dates.map((item) => item.postingId));
   const followUps = followUpNudges(state.applied, now, Infinity)
     .filter(({ postingId }) => !datedIds.has(postingId))
@@ -95,9 +97,10 @@ function applyRow(item, { appliedFor, toApply }) {
   return toApply.some((posting) => posting.id === item.postingId) ? { ...item, done: false } : null;
 }
 
-/** The plan's items as they stand now, leaving out any that no longer apply. */
+/** The plan's items as they stand now, leaving out any that no longer apply (after accepting an offer, everything but dates). */
 export function planRows(plan, state, now = new Date()) {
   return plan.items
+    .filter((item) => !state.seasonDone || item.kind === "date")
     .map((item) => {
       if (item.kind === "date") return dateRow(item, plan, state, now);
       if (item.kind === "follow-up") return followUpRow(item, state, now);
@@ -117,19 +120,24 @@ export function planRows(plan, state, now = new Date()) {
  *   appliedFor(postingId): the application for that posting's role, if any,
  *   toApply: open saved postings not applied to yet, newest first,
  *   isSoon(posting): whether it may close soon,
- *   savedDates: ISO dates of every saved posting }
+ *   savedDates: ISO dates of every saved posting,
+ *   seasonDone: whether an offer was accepted, which ends the asking to apply }
  */
 export function updatedPlan(plan, state, now = new Date()) {
   const day = dayKey(now);
   const startOver = () => ({ ...plan, day, items: pickItems(state, now), checked: [] });
-  let current = plan.day === day && planRows(plan, state, now).length > 0 ? plan : startOver();
+  // Today's list is kept while an offer is accepted (only its dates show), so taking it back brings the rest back.
+  const keepToday = plan.day === day && (state.seasonDone || planRows(plan, state, now).length > 0);
+  let current = keepToday ? plan : startOver();
   // A finished day stays finished; a date added after that shows in Upcoming.
   if (!current.doneDays.includes(day)) {
     const known = new Set(current.items.map((item) => item.eventId));
     const added = dateItems(state, now).filter((item) => !known.has(item.eventId));
     if (added.length > 0) current = { ...current, items: [...added, ...current.items] };
   }
-  const finished = planRows(current, state, now).every((row) => row.done);
+  // An empty plan (after accepting an offer, with no dates) isn't a finished one.
+  const rows = planRows(current, state, now);
+  const finished = rows.length > 0 && rows.every((row) => row.done);
   const otherDays = current.doneDays.filter((doneDay) => doneDay !== day);
   return { ...current, doneDays: finished ? [...otherDays, day] : otherDays };
 }
