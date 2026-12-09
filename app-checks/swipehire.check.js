@@ -295,3 +295,21 @@ test("a new player can't start a new season from Stats", async ({ player, page }
   await expect(page.locator("#stats-content")).toContainText("Applications");
   await expect(page.getByRole("button", { name: "Start a new season" })).toHaveCount(0);
 });
+
+test("after the first application, a phone shows how to add SwipeHire to the home screen", async ({ player, page, isMobile }) => {
+  const card = page.locator("#home-screen-card");
+  await player.start();
+  await expect(card).toBeHidden();
+  await player.press("Mark applied");
+  if (!isMobile) {
+    await expect(card).toBeHidden();
+    return;
+  }
+  await expect(card).toContainText("Add to Home Screen");
+  await expect(card).toContainText("Make a free account first");
+  await player.expectNoSidewaysScroll();
+  await page.getByRole("button", { name: "Don't ask about the home screen again" }).click();
+  await expect(card).toBeHidden();
+  await player.reload();
+  await expect(card).toBeHidden();
+});

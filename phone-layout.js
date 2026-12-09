@@ -12,16 +12,17 @@ const JUMP_GAP = 12;
 const main = document.querySelector("main");
 const progressSection = document.getElementById("progress-section");
 const planLine = document.getElementById("plan-line");
+const homeScreenCard = document.getElementById("home-screen-card");
 const intro = document.querySelector(".intro");
 const toolbar = document.getElementById("toolbar");
 const tabs = document.querySelector(".mode-switch");
 
 function arrange() {
   if (phoneScreen.matches) {
-    main.prepend(tabs, planLine);
+    main.prepend(tabs, planLine, homeScreenCard);
     main.append(progressSection, intro);
   } else {
-    main.prepend(intro, planLine, progressSection);
+    main.prepend(intro, planLine, homeScreenCard, progressSection);
     toolbar.after(tabs);
   }
 }

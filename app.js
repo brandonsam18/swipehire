@@ -31,6 +31,7 @@ import { isSameCompany } from "./contacts.js";
 import { createReferralButton, openContacts, setUpContacts } from "./contacts-view.js";
 import { DEMO_USER, SAMPLE_SOURCE } from "./demo-data.js";
 import { demo, isDemo } from "./demo-mode.js";
+import { setUpHomeScreen, updateHomeScreenCard } from "./home-screen-view.js";
 import { setUpFeedback, showOwnerTools } from "./feedback-view.js";
 import { createCalendarMenu, openDetails, setUpDetails, toggleBoss } from "./details-view.js";
 import { saveFile } from "./download.js";
@@ -1700,6 +1701,7 @@ function renderSavedList(matching) {
 
 function render() {
   updateFilterCount();
+  updateHomeScreenCard({ applicationCount: Object.keys(appliedPostings).length, isGuest: !currentUser, isDemo });
   renderSortControls();
   renderAlerts();
   renderApplyCheck();
@@ -2406,6 +2408,7 @@ trophyDialog.addEventListener("click", (event) => {
   if (event.target === trophyDialog) trophyDialog.close();
 });
 document.addEventListener("keydown", handleKeyDown);
+setUpHomeScreen({ closeAccount: () => accountDialog.close() });
 accountButton.addEventListener("click", () => {
   if (currentUser) {
     showOwnerTools(currentUser.uid);

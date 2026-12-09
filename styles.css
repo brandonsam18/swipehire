@@ -5967,6 +5967,40 @@ body.splash-open {
   color: var(--muted);
 }
 
+.home-screen-card {
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.home-screen-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home-screen-card h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.home-screen-card p {
+  margin: 8px 0 0;
+}
+
+.home-screen-steps {
+  margin: 8px 0 0;
+  padding-left: 22px;
+  line-height: 1.5;
+}
+
+.home-screen-card .button {
+  margin-top: 12px;
+}
+
 .plan-list {
   display: grid;
   gap: 8px;

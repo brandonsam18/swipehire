@@ -199,6 +199,20 @@
 
       <button id="plan-line" class="plan-line" type="button" aria-haspopup="dialog" hidden></button>
 
+      <section id="home-screen-card" class="home-screen-card" aria-labelledby="home-screen-heading" hidden>
+        <div class="home-screen-header">
+          <h2 id="home-screen-heading">📲 Add SwipeHire to your home screen</h2>
+          <button id="home-screen-close" class="icon-button" type="button" aria-label="Don't ask about the home screen again">✕</button>
+        </div>
+        <p>Open it in one tap, full screen, to keep your streak going.</p>
+        <p id="home-screen-account" class="answers-warning" hidden>
+          You're playing as a guest, and iPhones keep home screen apps apart from Safari. Make a free account first with
+          <strong>Log in</strong> at the top, then log in from the new icon, so your progress comes with you.
+        </p>
+        <ol id="home-screen-steps" class="home-screen-steps"></ol>
+        <button id="home-screen-add" class="button applied-button" type="button" hidden>📲 Add to home screen</button>
+      </section>
+
       <section id="progress-section" class="hud" aria-label="Your progress" tabindex="-1">
         <div id="player-card" class="player-card">
           <div id="player-banner" class="player-banner" aria-hidden="true" hidden></div>
@@ -779,6 +793,7 @@
       <p id="account-email" class="account-email"></p>
       <p id="sync-status" class="sync-status" aria-live="polite"></p>
       <button id="feedback-read-button" class="button button-secondary feedback-read-button" type="button" hidden>💬 Read feedback</button>
+      <button id="home-screen-offer" class="button button-secondary" type="button" hidden>📲 Add to home screen</button>
       <a class="button button-secondary account-demo-link" href="?demo">👀 Open the demo</a>
       <button id="log-out-button" class="button button-secondary" type="button">Log out</button>
     </dialog>
