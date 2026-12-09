@@ -177,20 +177,73 @@ export function useGuest() {
   replaceActivity(readGuestActivity());
 }
 
+// The account as this device last heard it from the cloud, to open from with no
+// signal. Only what the account really held, never unsaved changes: sync.js merges
+// against it, and something unsaved in it would look deleted by another device.
+const accountCopyKey = (id) => `accountCopy:${id}`;
+
+function keepAccountCopy(id, account) {
+  if (!account) return;
+  try {
+    localStorage.setItem(accountCopyKey(id), JSON.stringify(account));
+  } catch {
+    // Storage is blocked or full; opening offline just won't work this time.
+  }
+}
+
+function readAccountCopy(id) {
+  try {
+    return JSON.parse(localStorage.getItem(accountCopyKey(id)));
+  } catch {
+    return null;
+  }
+}
+
+/** Forgets the account's copy on this device, when the player logs out. */
+export function forgetAccountCopy(id) {
+  try {
+    localStorage.removeItem(accountCopyKey(id));
+  } catch {
+    // Nothing was kept if storage is blocked.
+  }
+}
+
+// With no signal, the copy from the last visit; otherwise the account, saving a copy.
+async function loadAccount(id) {
+  try {
+    const account = (await loadCloudProgress(id)) ?? {};
+    keepAccountCopy(id, account);
+    return account;
+  } catch (error) {
+    const copy = navigator.onLine && error?.code !== "unavailable" ? null : readAccountCopy(id);
+    if (!copy) throw error;
+    return copy;
+  }
+}
+
 /**
  * Switches to a logged-in player's saved progress. With includeGuestProgress, this
  * browser's guest progress moves into the account (and is cleared from the browser).
- * Throws if the account's progress can't be loaded, so nothing gets overwritten.
+ * Throws if the account's progress can't be loaded (or, with no signal, wasn't
+ * kept from a visit before), so nothing gets overwritten.
  */
 export async function useAccount(id, { includeGuestProgress }) {
-  const account = (await loadCloudProgress(id)) ?? {};
+  const account = await loadAccount(id);
   stopSync();
   replaceActivity(account);
   let started = false;
   sync = createSync({
     cloud: {
-      update: (change) => updateCloudProgress(id, change),
-      watch: (listener) => watchCloudProgress(id, listener),
+      update: async (change) => {
+        const saved = await updateCloudProgress(id, change);
+        keepAccountCopy(id, saved);
+        return saved;
+      },
+      watch: (listener) =>
+        watchCloudProgress(id, (account) => {
+          keepAccountCopy(id, account);
+          listener(account);
+        }),
     },
     progress: {
       read: () => activity,

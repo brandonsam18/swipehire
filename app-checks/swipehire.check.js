@@ -313,3 +313,26 @@ test("after the first application, a phone shows how to add SwipeHire to the hom
   await player.reload();
   await expect(card).toBeHidden();
 });
+
+test.describe("with no signal", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("SwipeHire opens from its saved copy, and applying still works", async ({ player, page, context, browserName }) => {
+    test.skip(browserName !== "chromium", "Playwright can only turn off the network for a service worker in Chromium.");
+    await player.start();
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      // The first visit isn't controlled until the copy is ready; the next one is.
+    });
+    await player.reload();
+    player.online = false;
+    await context.setOffline(true);
+    await player.reload();
+    await expect(player.deckCard).toBeVisible();
+    await player.press("Mark applied");
+    await expect(page.locator("#applied-total")).toHaveText("1");
+    await player.reload();
+    await expect(page.locator("#applied-total")).toHaveText("1");
+    await context.setOffline(false);
+  });
+});

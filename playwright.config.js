@@ -11,7 +11,8 @@ export default defineConfig({
   fullyParallel: true,
   // A test.only left in by accident would quietly skip every other check.
   forbidOnly: true,
-  use: { baseURL: ADDRESS, screenshot: "only-on-failure" },
+  // The offline copy (sw.js) is only turned on in the check for it, so every other check sees the files as they are now.
+  use: { baseURL: ADDRESS, screenshot: "only-on-failure", serviceWorkers: "block" },
   projects: [
     { name: "phone", use: { ...devices["iPhone SE (3rd gen)"] } },
     { name: "laptop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },

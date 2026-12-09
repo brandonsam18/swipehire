@@ -2,6 +2,7 @@ import { accountsAvailable, logOut, watchUser } from "./account.js";
 import {
   activity,
   flushCloudSave,
+  forgetAccountCopy,
   keepUnsavedProgress,
   guestActivitySummary,
   saveActivity,
@@ -2090,6 +2091,7 @@ function showArrivedProgress() {
 
 async function handleLogOut() {
   await flushCloudSave();
+  if (currentUser) forgetAccountCopy(currentUser.uid);
   await logOut();
   accountDialog.close();
   saveJson(STORAGE_KEYS.playingAsGuest, false);
@@ -2409,6 +2411,8 @@ trophyDialog.addEventListener("click", (event) => {
 });
 document.addEventListener("keydown", handleKeyDown);
 setUpHomeScreen({ closeAccount: () => accountDialog.close() });
+// Keeps a copy of SwipeHire's files so it opens with no signal (see sw.js).
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 accountButton.addEventListener("click", () => {
   if (currentUser) {
     showOwnerTools(currentUser.uid);
