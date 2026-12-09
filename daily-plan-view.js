@@ -60,6 +60,7 @@ function createRow(row) {
 
 /** Redraws the line and the panel. With an accepted offer, the line says the season is over; dates already set stay on it. */
 export function renderPlan(rows, { acceptedCompany = null } = {}) {
+  document.getElementById("plan-new-season").hidden = !acceptedCompany;
   if (acceptedCompany && rows.length === 0) {
     line.hidden = false;
     line.classList.add("done");

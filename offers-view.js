@@ -111,7 +111,11 @@ function renderDecision(postingId, rerender) {
   if (accepted?.postingId === postingId) {
     const others = currentOffers(app.applied()).filter((offer) => offer.postingId !== postingId);
     const done = createElement("div", "offer-accepted");
-    done.append(createElement("p", "offer-decision-title", "🎓 You accepted this offer!"), button("Undo accepting", "button-secondary", () => accept(false)));
+    done.append(
+      createElement("p", "offer-decision-title", "🎓 You accepted this offer!"),
+      button("Undo accepting", "button-secondary", () => accept(false)),
+      button("🌱 Start a new season", "applied-button", app.startNewSeason),
+    );
     const copies = others.map(({ postingId: otherId, application }) => {
       const { company_name: company } = app.postingFor(otherId, application);
       return createCopyButton(`📋 Message turning down ${company}`, () => app.declineMessageFor(otherId), `Copy a message turning down ${company}`);
@@ -245,7 +249,7 @@ export function openCompare(firstId) {
  * `postingFor(id, application)` the posting, even one that has left the data;
  * `openApplication(id)` and `closeDetails()` open and close the Details panel;
  * `accept(id, accepted)` accepts an offer or takes it back; `declineMessageFor(id)`
- * is a message turning that offer down.
+ * is a message turning that offer down; `startNewSeason()` starts next year's hunt.
  */
 export function setUpOffers(appHooks) {
   app = appHooks;

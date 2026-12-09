@@ -59,6 +59,7 @@ import { METRO_AREAS, STATE_NAMES, isRemoteUs, metroIdOf, stateCodeOf } from "./
 import { guessCompanyDomain, logoUrl } from "./logos.js";
 import { canGhost, followUpNudges, ghostable, withFollowUp, withRemindersOff, withSnooze } from "./nudges.js";
 import { acceptedOffer, currentOffers, declineMessage, hasOfferDetails } from "./offers.js";
+import { inSeason, pastCount, seasonApplications, seasonStart, withNewSeason, withoutLatestSeason } from "./seasons.js";
 import { setUpOffers } from "./offers-view.js";
 import { openOwnPosting, setUpOwnPostings } from "./own-postings-view.js";
 import { OWN_SOURCE, ownPosting, similarPostings } from "./own-postings.js";
@@ -296,7 +297,9 @@ function matchesFilters(posting, search = currentSearch()) {
 function matchesStatus(posting) {
   if (statusFilter === "applied") {
     const application = appliedPostings[posting.id];
-    return Boolean(application) && (stageFilter === "all" || currentStage(application) === stageFilter);
+    if (!application) return false;
+    if (stageFilter === "past") return !inSeason(application, activity.seasons);
+    return inSeason(application, activity.seasons) && (stageFilter === "all" || currentStage(application) === stageFilter);
   }
   if (statusFilter === "saved") return posting.id in savedPostings && !(posting.id in appliedPostings);
   return true;
@@ -1316,9 +1319,15 @@ function createFollowUpButtons({ postingId, application }) {
 }
 
 // Applications that have been quiet for two weeks.
+// This season's applications (see seasons.js). Browse, Today's plan, follow-ups,
+// Upcoming, and offers use these; the game counts every season.
+function seasonApplied() {
+  return seasonApplications(appliedPostings, activity.seasons);
+}
+
 function renderNudges() {
   // Following up doesn't matter once an offer is accepted.
-  const nudges = acceptedOffer(appliedPostings) ? [] : followUpNudges(appliedPostings);
+  const nudges = acceptedOffer(seasonApplied()) ? [] : followUpNudges(seasonApplied());
   document.getElementById("nudges").hidden = nudges.length === 0;
   document.getElementById("nudge-list").replaceChildren(
     ...nudges.map((nudge) => {
@@ -1338,7 +1347,7 @@ function planState() {
     .filter((posting) => posting?.active && !appliedPostings[posting.id] && !appliedOpening(posting))
     .sort((a, b) => b.date_posted - a.date_posted);
   return {
-    applied: appliedPostings,
+    applied: seasonApplied(),
     appliedFor: (postingId) => {
       const posting = postingsById.get(postingId);
       return appliedPostings[postingId] ?? appliedPostings[posting && appliedOpening(posting)?.id];
@@ -1346,13 +1355,13 @@ function planState() {
     toApply: oneCardPerRole(savedOpen),
     isSoon: applySoon,
     savedDates: Object.values(savedPostings),
-    seasonDone: Boolean(acceptedOffer(appliedPostings)),
+    seasonDone: Boolean(acceptedOffer(seasonApplied())),
   };
 }
 
 // The accepted offer's company, for the line that replaces Today's plan.
 function planOptions() {
-  const accepted = acceptedOffer(appliedPostings);
+  const accepted = acceptedOffer(seasonApplied());
   return { acceptedCompany: accepted && postingFor(accepted.postingId, accepted.application).company_name };
 }
 
@@ -1453,8 +1462,8 @@ function listHeading(title, subtitle) {
 // The next interviews, assessments, and follow-ups across all applications,
 // after a line about saved postings that may close soon.
 function renderUpcoming() {
-  const upcoming = upcomingEvents(appliedPostings);
-  const soonCount = postingsLoaded && !acceptedOffer(appliedPostings) ? applySoonCount() : 0;
+  const upcoming = upcomingEvents(seasonApplied());
+  const soonCount = postingsLoaded && !acceptedOffer(seasonApplied()) ? applySoonCount() : 0;
   renderSavedTab();
   document.getElementById("upcoming").hidden = upcoming.length === 0 && soonCount === 0;
   document.getElementById("upcoming-list").replaceChildren(
@@ -1536,7 +1545,7 @@ function changeStage(posting, stageId) {
 // Accepting an offer ends the season: the biggest celebration, and no more asking to apply.
 function acceptOffer(postingId, accepted) {
   const company = postingFor(postingId, appliedPostings[postingId]).company_name;
-  for (const application of Object.values(appliedPostings)) delete application.accepted;
+  for (const application of Object.values(seasonApplied())) delete application.accepted;
   if (accepted) appliedPostings[postingId].accepted = new Date().toISOString();
   afterActivityChange();
   refreshPlan();
@@ -1551,6 +1560,31 @@ function acceptOffer(postingId, accepted) {
   showToast(`🎓 You accepted ${company}! Season complete. Congratulations!`, "trophy");
 }
 
+// Everything that shows this season's applications.
+function afterSeasonChange() {
+  stageFilter = "all";
+  afterActivityChange();
+  refreshPlan();
+  renderNudges();
+  renderUpcoming();
+}
+
+// A clean slate for next year's hunt; last season's applications move to Past seasons.
+function startNewSeason() {
+  if (!window.confirm("Start a new season? Your applications move to 📦 Past seasons in Browse, and Today's plan starts asking you to apply again. Your level, coins, and trophies stay.")) return;
+  activity.seasons = withNewSeason(activity.seasons);
+  planDialog.close();
+  detailsDialog.close();
+  afterSeasonChange();
+  showToast("🌱 A new season begins! Changed your mind? Go back from 📦 Past seasons in Browse.", "trophy");
+}
+
+function undoNewSeason() {
+  activity.seasons = withoutLatestSeason(activity.seasons);
+  afterSeasonChange();
+  showToast("Back to your last season.", "info");
+}
+
 // Also works after the posting has left the data.
 function markGhosted(postingId) {
   changeStage({ id: postingId, ...postingFor(postingId, appliedPostings[postingId]) }, "ghosted");
@@ -1561,14 +1595,16 @@ function renderPipeline() {
   const pipeline = document.getElementById("pipeline");
   pipeline.hidden = statusFilter !== "applied";
   document.getElementById("export-browse-row").hidden = statusFilter !== "applied";
-  document.getElementById("compare-button").hidden = currentOffers(appliedPostings).length < 2;
+  document.getElementById("compare-button").hidden = currentOffers(seasonApplied()).length < 2;
   if (pipeline.hidden) return;
   // Counted here, not taken from the game progress, which updates after the list redraws.
-  const applications = Object.values(appliedPostings);
+  const applications = Object.values(seasonApplied());
+  const past = pastCount(appliedPostings, activity.seasons);
   const countAt = (stageId) => applications.filter((application) => currentStage(application) === stageId).length;
   const chips = [
     { id: "all", label: `All ${applications.length}` },
     ...STAGES.filter((stage) => stage.id !== "ghosted" || stageFilter === "ghosted" || countAt("ghosted") > 0).map((stage) => ({ id: stage.id, label: `${stage.icon} ${stage.shortName} ${countAt(stage.id)}` })),
+    ...(past > 0 ? [{ id: "past", label: `📦 Past seasons ${past}` }] : []),
   ];
   pipeline.replaceChildren(
     ...chips.map((chip) => {
@@ -1629,6 +1665,17 @@ function renderBrowse() {
   showMoreButton.hidden = matching.length <= visibleCount;
   listMessage.hidden = matching.length > 0;
   listMessage.textContent = EMPTY_LIST_TEXT[statusFilter];
+  renderSeasonNote();
+}
+
+// Under Past seasons, when this one started, and a way back to the last one.
+function renderSeasonNote() {
+  const note = document.getElementById("season-note");
+  const start = seasonStart(activity.seasons);
+  note.hidden = statusFilter !== "applied" || stageFilter !== "past" || !start;
+  if (note.hidden) return;
+  const day = new Date(start).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  document.getElementById("season-note-text").textContent = `These are from before your new season began on ${day}. They still count toward your level and trophies.`;
 }
 
 // Saved: postings to apply to soon at the top, then the rest, then closed ones.
@@ -2211,7 +2258,8 @@ setUpDuels({
 });
 document.getElementById("duel-button").addEventListener("click", () => openDuel({ fieldId: mainField(Object.values(appliedPostings)) }));
 setUpOffers({
-  applied: () => appliedPostings,
+  applied: seasonApplied,
+  startNewSeason,
   postingFor,
   openApplication,
   closeDetails: () => detailsDialog.close(),
@@ -2378,6 +2426,8 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", keepUnsavedProgress);
 window.addEventListener("online", flushCloudSave);
 document.getElementById("refresh-button").addEventListener("click", () => location.reload());
+document.getElementById("season-undo").addEventListener("click", undoNewSeason);
+document.getElementById("plan-new-season").addEventListener("click", startNewSeason);
 
 showLoadingScreen();
 setUpThemeToggle(document.getElementById("theme-toggle"));

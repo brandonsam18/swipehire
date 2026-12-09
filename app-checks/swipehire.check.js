@@ -244,3 +244,29 @@ test("accepting an offer ends the season, and Undo puts everything back", async 
   await expect(planLine).toHaveText(planBefore);
   await expect(page.locator(".upcoming-item", { hasText: "Answer offer" })).toHaveCount(2);
 });
+
+test("a new season clears Browse and Today's plan, keeps level and coins, and Undo goes back", async ({ player, page }) => {
+  await page.goto("/?demo");
+  await player.ready();
+  await player.openTab("Browse");
+  await page.getByRole("tab", { name: /Applied/ }).click();
+  await page.locator(".pipeline-chip.stage-offer").click();
+  const details = page.locator("#details-dialog");
+  await page.locator(".details-button").first().click();
+  await details.getByRole("button", { name: "I accepted this offer" }).click();
+  const [level, coins] = [await page.locator("#level-button").textContent(), await player.coins()];
+  page.once("dialog", (dialog) => dialog.accept());
+  await details.getByRole("button", { name: "Start a new season" }).click();
+
+  await expect(page.locator("#plan-line")).toContainText("Today:");
+  await expect(page.locator(".pipeline-chip").first()).toHaveText("All 0");
+  await expect(page.locator("#posting-list .posting")).toHaveCount(0);
+  await expect(page.locator("#level-button")).toHaveText(level);
+  expect(await player.coins(), "coins").toBe(coins);
+
+  await page.getByRole("button", { name: "📦 Past seasons 42" }).click();
+  await expect(page.locator("#posting-list .posting").first()).toBeVisible();
+  await player.press("↩️ Go back to last season");
+  await expect(page.locator(".pipeline-chip").first()).toHaveText("All 42");
+  await expect(page.locator("#plan-line")).toContainText("Season complete");
+});

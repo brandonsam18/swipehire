@@ -404,6 +404,10 @@
           <button id="compare-button" class="button applied-button" type="button" hidden>⚖️ Compare offers</button>
           <button id="export-browse-button" class="button button-secondary" type="button">⬇️ Download spreadsheet</button>
         </div>
+        <div id="season-note" class="season-note" hidden>
+          <p id="season-note-text"></p>
+          <button id="season-undo" class="button button-secondary" type="button">↩️ Go back to last season</button>
+        </div>
         <div id="list-message" class="message" hidden></div>
         <ul id="posting-list" class="posting-list"></ul>
         <button id="show-more-button" class="button button-secondary show-more" type="button" hidden>Show more</button>
@@ -638,6 +642,7 @@
       </div>
       <p id="plan-note" class="answers-warning" aria-live="polite"></p>
       <ul id="plan-list" class="plan-list"></ul>
+      <button id="plan-new-season" class="button applied-button" type="button" hidden>🌱 Start a new season</button>
     </dialog>
 
     <dialog id="alerts-dialog" class="trophy-dialog alerts-dialog" aria-labelledby="alerts-heading">
