@@ -1344,6 +1344,26 @@ kbd {
   animation: toast-out 0.25s ease-in forwards;
 }
 
+.toast-action {
+  min-height: 36px;
+  margin: -4px -8px -4px 10px;
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* Wraps inside a rounded box instead of a stretched pill. */
+.toast:has(.toast-action) {
+  display: flex;
+  align-items: center;
+  border-radius: 20px;
+}
+
 .toast-xp {
   border-color: color-mix(in srgb, var(--brand) 60%, transparent);
 }
@@ -1997,6 +2017,51 @@ kbd {
   flex: 1 1 220px;
   margin: 0;
   color: var(--muted);
+}
+
+.hidden-companies {
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.hidden-heading {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.hidden-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hidden-company {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.hidden-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hidden-name {
+  display: block;
+  font-weight: 600;
+}
+
+.hidden-count {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.hidden-company .button {
+  flex-shrink: 0;
 }
 
 .compare-dialog {
@@ -4035,6 +4100,26 @@ html:has(.recap-dialog[open]) {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 16px;
+}
+
+.job-hide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.job-hide[hidden] {
+  display: none;
+}
+
+.job-hide .link-button {
+  min-height: 44px;
+  margin-left: 0;
+  font-size: inherit;
 }
 
 /* Add to calendar */

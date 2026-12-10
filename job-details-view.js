@@ -114,6 +114,24 @@ function renderActions(posting) {
   actions.replaceChildren(...buttons);
 }
 
+// Hiding the company, or showing it again from one of its saved or applied internships.
+function renderHideCompany(posting) {
+  const row = document.getElementById("job-hide");
+  row.hidden = posting.source === "own";
+  if (row.hidden) return;
+  const isHidden = helpers.isCompanyHidden(posting);
+  const button = createElement("button", "link-button", isHidden ? "👁️ Show this company again" : "🚫 Hide this company");
+  button.type = "button";
+  button.addEventListener("click", () => {
+    // Closed first, since the message would be behind the panel.
+    dialog.close();
+    if (isHidden) helpers.showCompany(posting.company_name);
+    else helpers.hideCompany(posting.company_name);
+  });
+  const note = isHidden ? `You've hidden ${posting.company_name}.` : `Don't want to see ${posting.company_name}?`;
+  row.replaceChildren(createElement("span", "", note), button);
+}
+
 // Who the player knows at the company, or a way to add someone.
 function renderJobContacts(posting) {
   const close = () => dialog.close();
@@ -159,6 +177,7 @@ export function openJobDetails(posting) {
   renderJobContacts(posting);
   renderOpenings(posting);
   renderActions(posting);
+  renderHideCompany(posting);
   dialog.showModal();
   renderDescription(posting);
 }

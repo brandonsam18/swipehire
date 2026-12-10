@@ -34,6 +34,7 @@ import { DEMO_USER, SAMPLE_SOURCE } from "./demo-data.js";
 import { demo, isDemo } from "./demo-mode.js";
 import { setUpHomeScreen, updateHomeScreenCard } from "./home-screen-view.js";
 import { GOAL_REWARD, withGoal } from "./goal.js";
+import { hiddenCompanyNames, hiddenKey, hiddenMessage, hideCompany, isHiddenCompany, unhideCompany, withoutHidden } from "./hidden-companies.js";
 import { passedAgo, passedRoles, postingFinder } from "./passed.js";
 import { openGoalDialog, renderGoal, setUpGoal } from "./goal-view.js";
 import { renderSessionStart, setUpApplySession } from "./apply-session-view.js";
@@ -315,14 +316,18 @@ function matchesStatus(posting) {
   return true;
 }
 
-// A check for postings whose role you haven't applied to, saved, or passed on yet.
+// A check for postings whose role you haven't applied to, saved, or passed on yet,
+// at a company you haven't hidden.
 function unseenCheck() {
   const handled = handledRoles(activity, postingsById);
-  return (posting) => !handled.has(posting.roleKey);
+  return (posting) => !handled.has(posting.roleKey) && !isHiddenCompany(activity.hidden, posting.company_name);
 }
 
 const openingsOf = (posting) => openRoles.get(posting.roleKey) ?? [posting];
 const isTracked = (posting) => posting.id in appliedPostings || posting.id in savedPostings;
+
+/** Open postings, without companies you've hidden (but with any of theirs you saved or applied to). */
+const shownPostings = () => withoutHidden(allPostings, activity.hidden, isTracked);
 
 /** The posting you applied to for this role, if it's still open. */
 function appliedOpening(posting) {
@@ -1027,7 +1032,7 @@ function kindName(kind) {
 }
 
 function findSkillGaps(skillsByJob) {
-  const found = skillGaps({ ownJobs: ownJobs(), openJobs: allPostings.filter((posting) => skillsByJob[posting.id]).map(jobFor), skillsByJob, resume: activity.resume, learning: activity.learning });
+  const found = skillGaps({ ownJobs: ownJobs(), openJobs: shownPostings().filter((posting) => skillsByJob[posting.id]).map(jobFor), skillsByJob, resume: activity.resume, learning: activity.learning });
   return { ...found, kindNames: found.kinds.map(kindName) };
 }
 
@@ -1662,6 +1667,7 @@ const EMPTY_LIST_TEXT = {
   applied: "No applications yet. Swipe up in Discover or press \"Mark applied\" after you apply. Applied somewhere else? Use + Add an internship.",
   saved: "Nothing saved yet. Swipe right in Discover or press ☆ to save postings for later.",
   passed: "Internships you swipe left on show up here, in case you change your mind.",
+  hidden: "The only matches are from companies you've hidden. Show them again from the top of Passed.",
   all: "No internships match these filters. Try clearing the search or picking \"Anywhere\".",
 };
 
@@ -1678,8 +1684,9 @@ function renderBrowse() {
   if (!postingsLoaded) return;
   renderPipeline();
   renderPassedCount();
+  renderHiddenCompanies();
   const own = ownPostings();
-  const everything = own.length > 0 ? [...own, ...allPostings].sort((a, b) => b.date_posted - a.date_posted) : allPostings;
+  const everything = own.length > 0 ? [...own, ...shownPostings()].sort((a, b) => b.date_posted - a.date_posted) : shownPostings();
   if (statusFilter === "passed") {
     renderPassedList();
     return;
@@ -1699,17 +1706,20 @@ function renderBrowse() {
   }
   showMoreButton.hidden = matching.length <= visibleCount;
   listMessage.hidden = matching.length > 0;
-  listMessage.textContent = EMPTY_LIST_TEXT[statusFilter];
+  listMessage.textContent = EMPTY_LIST_TEXT[statusFilter === "all" && hasHiddenMatch(search) ? "hidden" : statusFilter];
   renderSeasonNote();
   renderSessionStart(statusFilter === "saved");
 }
 
 // ---------- Passed (see passed.js) ----------
 
-// Roles passed on that aren't being tracked since, newest pass first.
+// Roles passed on that aren't being tracked since, newest pass first. A hidden company's
+// are left out, because bringing one back wouldn't put it in Discover.
 function currentPassedRoles() {
   const find = postingFinder([...allPostings, ...closedPostings]);
-  return passedRoles(passedPostings, find).filter(({ posting }) => !openingsOf(posting).some(isTracked));
+  return passedRoles(passedPostings, find).filter(
+    ({ posting }) => !openingsOf(posting).some(isTracked) && !isHiddenCompany(activity.hidden, posting.company_name),
+  );
 }
 
 function renderPassedList() {
@@ -1775,6 +1785,61 @@ function renderPassedCount() {
   tab.textContent = count > 0 ? `Passed ${count}` : "Passed";
 }
 
+// ---------- Hidden companies (see hidden-companies.js) ----------
+
+/** The company's open internships that hiding it keeps out of sight, one per role. */
+function hiddenRolesAt(company) {
+  const key = hiddenKey(company);
+  return oneCardPerRole(allPostings.filter((posting) => hiddenKey(posting.company_name) === key && !openingsOf(posting).some(isTracked)));
+}
+
+function hasHiddenMatch(search) {
+  return allPostings.some((posting) => isHiddenCompany(activity.hidden, posting.company_name) && matchesFilters(posting, search));
+}
+
+function hideCompanyAndTell(company) {
+  const key = hiddenKey(company);
+  hideCompany(activity.hidden, company);
+  // Undoing a swipe can't bring back a card from a hidden company.
+  for (let index = undoStack.length - 1; index >= 0; index--) {
+    if (hiddenKey(undoStack[index].posting.company_name) === key) undoStack.splice(index, 1);
+  }
+  const keepsTracked = [...Object.keys(appliedPostings), ...Object.keys(savedPostings)].some(
+    (id) => hiddenKey(postingsById.get(id)?.company_name ?? appliedPostings[id]?.company ?? "") === key,
+  );
+  const message = hiddenMessage(company, hiddenRolesAt(company).length, keepsTracked);
+  afterActivityChange();
+  showToast(message, "info", { label: "Undo", run: () => showCompanyAgain(company) });
+}
+
+function showCompanyAgain(company) {
+  unhideCompany(activity.hidden, company);
+  afterActivityChange();
+  showToast(`👁️ Showing ${company} again`, "info");
+}
+
+// At the top of Passed, each hidden company with a way to show it again.
+function renderHiddenCompanies() {
+  const section = document.getElementById("hidden-companies");
+  const names = hiddenCompanyNames(activity.hidden);
+  section.hidden = statusFilter !== "passed" || names.length === 0;
+  if (section.hidden) return;
+  document.getElementById("hidden-list").replaceChildren(
+    ...names.map((name) => {
+      const count = hiddenRolesAt(name).length;
+      const item = createElement("li", "hidden-company");
+      const label = createElement("div", "hidden-label");
+      label.append(createElement("span", "hidden-name", name), createElement("span", "hidden-count", count === 0 ? "None open now" : `${count.toLocaleString()} open`));
+      const button = createElement("button", "button button-secondary", "Show again");
+      button.type = "button";
+      button.setAttribute("aria-label", `Show ${name} again`);
+      button.addEventListener("click", () => showCompanyAgain(name));
+      item.append(label, button);
+      return item;
+    }),
+  );
+}
+
 // Under Past seasons, when this one started, and a way back to the last one.
 function renderSeasonNote() {
   const note = document.getElementById("season-note");
@@ -1801,6 +1866,8 @@ function renderSavedList(matching) {
 // ---------- Page ----------
 
 function render() {
+  // Also catches companies hidden on another device.
+  if (postingsLoaded && hiddenInFilters !== hiddenNow()) refillFilterOptions();
   updateFilterCount();
   updateHomeScreenCard({ applicationCount: Object.keys(appliedPostings).length, isGuest: !currentUser, isDemo });
   renderSortControls();
@@ -1857,8 +1924,8 @@ function createOptionGroup(label, options) {
 }
 
 // Adds every field that has at least one posting, with posting counts.
-function fillFieldSelect() {
-  const fieldCounts = countBy(allPostings, (posting) => [posting.fieldId]);
+function fillFieldSelect(postings) {
+  const fieldCounts = countBy(postings, (posting) => [posting.fieldId]);
   for (const field of FIELDS.filter((field) => fieldCounts.has(field.id))) {
     fieldSelect.append(new Option(`${field.emoji} ${field.name} (${fieldCounts.get(field.id).toLocaleString()})`, field.id));
   }
@@ -1867,7 +1934,7 @@ function fillFieldSelect() {
 // Specific roles only exist for some fields, so the Role filter appears once
 // such a field is picked and lists the roles in it.
 function updateRoleSelect() {
-  const postingsInField = allPostings.filter((posting) => posting.fieldId === fieldSelect.value);
+  const postingsInField = shownPostings().filter((posting) => posting.fieldId === fieldSelect.value);
   const roleCounts = countBy(postingsInField, (posting) => posting.roleIds);
   const options = ROLES.filter((role) => roleCounts.has(role.id)).map(
     (role) => new Option(`${role.name} (${roleCounts.get(role.id).toLocaleString()})`, role.id),
@@ -1877,18 +1944,18 @@ function updateRoleSelect() {
 }
 
 // Adds metro areas and states that have at least one posting, with posting counts.
-function fillLocationSelect() {
-  const remoteCount = oneCardPerRole(allPostings.filter((posting) => posting.isRemoteUs)).length;
+function fillLocationSelect(postings) {
+  const remoteCount = oneCardPerRole(postings.filter((posting) => posting.isRemoteUs)).length;
   locationSelect.querySelector('option[value="remote"]').textContent = `Remote in the US (${remoteCount})`;
 
-  const metroCounts = countBy(allPostings, (posting) => posting.metroIds);
+  const metroCounts = countBy(postings, (posting) => posting.metroIds);
   const metroOptions = METRO_AREAS.filter((metro) => metroCounts.has(metro.id)).map((metro) => [
     metro.name,
     `metro:${metro.id}`,
     metroCounts.get(metro.id),
   ]);
 
-  const stateCounts = countBy(allPostings, (posting) => posting.stateCodes);
+  const stateCounts = countBy(postings, (posting) => posting.stateCodes);
   const stateOptions = Object.entries(STATE_NAMES)
     .filter(([code]) => stateCounts.has(code))
     .sort(([, nameA], [, nameB]) => nameA.localeCompare(nameB))
@@ -1941,23 +2008,30 @@ function enrichPosting(posting) {
   return posting;
 }
 
+// The hidden companies that the filter menus' counts leave out.
+let hiddenInFilters = "";
+const hiddenNow = () => Object.keys(activity.hidden).sort().join();
+
 // The filter menus list what's in the postings, so they're rebuilt when new postings
-// arrive, keeping whatever the player has selected.
+// arrive or companies are hidden, keeping whatever the player has selected.
 function refillFilterOptions() {
-  const selected = { term: termSelect.value, field: fieldSelect.value, location: locationSelect.value };
+  const selected = { term: termSelect.value, field: fieldSelect.value, role: roleSelect.value, location: locationSelect.value };
+  const postings = shownPostings();
+  hiddenInFilters = hiddenNow();
   termSelect.replaceChildren(termSelect.options[0]);
   fieldSelect.replaceChildren(fieldSelect.options[0]);
   for (const group of locationSelect.querySelectorAll("optgroup")) group.remove();
-  const terms = new Set(allPostings.flatMap((posting) => posting.terms));
+  const terms = new Set(postings.flatMap((posting) => posting.terms));
   fillSelect(termSelect, [...terms].filter((term) => term !== "N/A").sort());
-  fillFieldSelect();
-  fillLocationSelect();
+  fillFieldSelect(postings);
+  fillLocationSelect(postings);
   termSelect.value = selected.term;
   fieldSelect.value = selected.field;
   locationSelect.value = selected.location;
   // A choice that no longer exists falls back to "all".
   for (const select of [termSelect, fieldSelect, locationSelect]) if (!select.value) select.value = "all";
   updateRoleSelect();
+  if ([...roleSelect.options].some((option) => option.value === selected.role)) roleSelect.value = selected.role;
 }
 
 // Puts a set of open postings in the deck and lists.
@@ -2471,6 +2545,9 @@ setUpJobDetails({
   openAnswers,
   openContacts,
   createReferralButton,
+  isCompanyHidden: (posting) => isHiddenCompany(activity.hidden, posting.company_name),
+  hideCompany: hideCompanyAndTell,
+  showCompany: showCompanyAgain,
 });
 setUpContacts({
   openRolesAt: (company) => oneCardPerRole(allPostings.filter((posting) => isSameCompany(posting.company_name, company))).length,

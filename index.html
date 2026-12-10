@@ -433,6 +433,10 @@
           <p id="season-note-text"></p>
           <button id="season-undo" class="button button-secondary" type="button">↩️ Go back to last season</button>
         </div>
+        <section id="hidden-companies" class="hidden-companies" aria-labelledby="hidden-heading" hidden>
+          <h2 id="hidden-heading" class="hidden-heading">🚫 Hidden companies</h2>
+          <ul id="hidden-list" class="hidden-list"></ul>
+        </section>
         <div id="list-message" class="message" hidden></div>
         <ul id="posting-list" class="posting-list"></ul>
         <button id="show-more-button" class="button button-secondary show-more" type="button" hidden>Show more</button>
@@ -785,6 +789,7 @@
       </section>
 
       <div id="job-actions" class="job-actions"></div>
+      <p id="job-hide" class="job-hide"></p>
     </dialog>
 
     <dialog id="friend-profile-dialog" class="trophy-dialog friend-profile-dialog" aria-labelledby="friend-profile-heading">

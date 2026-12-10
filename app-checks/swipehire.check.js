@@ -400,6 +400,60 @@ test("a weekly goal fills as you apply, celebrates once it's reached, and Undo m
   await player.expectNoSidewaysScroll();
 });
 
+test("hiding a company clears its internships but keeps saved ones, and can be undone", async ({ player, page }) => {
+  const [first, second] = POSTINGS;
+  const search = { query: "intern", field: "all", role: "all", location: "all", degree: "all", term: "all" };
+  // Looked before anything was added, so all four internships are new.
+  await player.start({ jobAlerts: [{ search, seenUpTo: -1 }] });
+  const deckCount = page.locator("#deck-count");
+  const alerts = page.locator("#alerts-card");
+  await expect(deckCount).toContainText("4 cards");
+  await expect(alerts).toContainText("4 new");
+  const [coins, xp] = [await player.coins(), await player.xpText()];
+  const hide = async ({ company_name: company, title }, item = player.deckCard) => {
+    await item.getByRole("button", { name: `Job details for ${title} at ${company}` }).first().click();
+    await page.getByRole("button", { name: "Hide this company" }).click();
+  };
+
+  await hide(first);
+  const message = page.locator(".toast").filter({ hasText: `Hid 1 ${first.company_name} internship` });
+  await expect(message, "it says what was hidden").toBeVisible();
+  await expect(deckCount).toContainText("3 cards");
+  await expect(alerts).toContainText("3 new");
+  await player.expectNoSidewaysScroll();
+  await message.getByRole("button", { name: "Undo" }).click();
+  await expect(deckCount, "Undo brings them back").toContainText("4 cards");
+
+  await hide(first);
+  await expect(player.deckCard).toBeHidden();
+  expect([await player.coins(), await player.xpText()], "hiding earns nothing").toEqual([coins, xp]);
+  await player.reload();
+  await expect(deckCount, "still hidden after a reload").toContainText("3 cards");
+
+  await player.openTab("Browse");
+  const items = page.locator("#posting-list .posting");
+  await expect(items).toHaveCount(3);
+  await page.locator("#search-input").fill(first.company_name);
+  await expect(page.locator("#list-message"), "searching for it explains why it's missing").toContainText("companies you've hidden");
+  await page.locator("#search-input").fill("");
+
+  // A saved internship stays when its company is hidden.
+  const saved = items.filter({ hasText: second.company_name });
+  await saved.getByRole("button", { name: "Save for later" }).click();
+  await hide(second, saved);
+  await page.getByRole("tab", { name: "Saved" }).click();
+  await expect(items).toHaveCount(1);
+  await expect(items.first()).toContainText(second.company_name);
+
+  await page.getByRole("tab", { name: /Passed/ }).click();
+  await expect(page.locator(".hidden-company")).toHaveCount(2);
+  await player.expectNoSidewaysScroll();
+  await page.getByRole("button", { name: `Show ${first.company_name} again` }).click();
+  await expect(page.locator(".hidden-company")).toHaveCount(1);
+  await player.openTab("Discover");
+  await expect(player.deckCard, "showing it again puts it back in the deck").toBeVisible();
+});
+
 test("a passed internship can be found in Browse → Passed, brought back, or saved", async ({ player, page }) => {
   const [first, second] = POSTINGS;
   await player.start();

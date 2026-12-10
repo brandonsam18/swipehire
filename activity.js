@@ -18,6 +18,7 @@ const GUEST_STORAGE_KEYS = {
   applied: "appliedPostings",
   saved: "savedPostings",
   passed: "passedPostings",
+  hidden: "hiddenCompanies",
   seen: "gameProgress",
   wallet: "wallet",
   answers: "savedAnswers",
@@ -35,7 +36,7 @@ const GUEST_STORAGE_KEYS = {
 const CLOUD_SAVE_DELAY_MS = 800;
 const UNSAVED_KEY = "unsavedProgress";
 // Parts that map an id to one thing each.
-const ID_STORES = ["applied", "saved", "passed", "own", "contacts", "learning"];
+const ID_STORES = ["applied", "saved", "passed", "hidden", "own", "contacts", "learning"];
 
 function emptySeen() {
   return { level: 1, seenAchievementIds: [] };
@@ -49,6 +50,8 @@ export const activity = {
   applied: {},
   saved: {},
   passed: {},
+  // Companies whose internships the player doesn't want to see (see hidden-companies.js).
+  hidden: {},
   // Internships the player added themselves (see own-postings.js).
   own: {},
   // People the player knows at companies (see contacts.js).
@@ -167,8 +170,9 @@ export function guestActivitySummary() {
   const applied = Object.keys(guest.applied ?? {}).length;
   const saved = Object.keys(guest.saved ?? {}).length;
   const passed = Object.keys(guest.passed ?? {}).length;
+  const hidden = Object.keys(guest.hidden ?? {}).length;
   const contacts = Object.keys(guest.contacts ?? {}).length;
-  return { applied, saved, contacts, isEmpty: applied + saved + passed + contacts === 0 };
+  return { applied, saved, contacts, isEmpty: applied + saved + passed + hidden + contacts === 0 };
 }
 
 function stopSync() {

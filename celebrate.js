@@ -2,6 +2,8 @@
 import { setTextWithCoins } from "./coin-icon.js";
 
 const TOAST_DURATION_MS = 2800;
+// Long enough to read the message and decide to tap its button.
+const ACTION_TOAST_DURATION_MS = 7000;
 // Older messages make room so pop-ups never cover the whole screen.
 const MAX_TOASTS = 3;
 const CONFETTI_DURATION_MS = 1800;
@@ -24,8 +26,9 @@ export function effectsLayer() {
 /**
  * Shows a short message at the top of the screen, clear of the deck buttons.
  * Taps go through it to whatever is underneath (see styles.css). Variants: "xp", "quest", "trophy", "level".
+ * `action` adds a button, like { label: "Undo", run }, which can be tapped.
  */
-export function showToast(text, variant = "xp") {
+export function showToast(text, variant = "xp", action = null) {
   if (!toastStack) {
     toastStack = document.createElement("div");
     toastStack.className = "toast-stack";
@@ -36,13 +39,24 @@ export function showToast(text, variant = "xp") {
   const toast = document.createElement("div");
   toast.className = `toast toast-${variant}`;
   setTextWithCoins(toast, text);
+  if (action) {
+    const button = document.createElement("button");
+    button.className = "toast-action";
+    button.type = "button";
+    button.textContent = action.label;
+    button.addEventListener("click", () => {
+      toast.remove();
+      action.run();
+    });
+    toast.append(button);
+  }
   toastStack.append(toast);
   while (toastStack.children.length > MAX_TOASTS) toastStack.firstElementChild.remove();
 
   setTimeout(() => {
     toast.classList.add("leaving");
     toast.addEventListener("animationend", () => toast.remove(), { once: true });
-  }, TOAST_DURATION_MS);
+  }, action ? ACTION_TOAST_DURATION_MS : TOAST_DURATION_MS);
 }
 
 /** Bursts confetti from the middle of the screen. Skipped when the device asks for less motion. */

@@ -9,7 +9,7 @@ const DAY_MS = 86400000;
 // Changes are timed this many levels deep, like applied / one posting / its notes.
 const UNIT_DEPTH = 3;
 // Adding and removing is all that happens to these, or they're worked out by the app.
-const UNTIMED_PARTS = new Set(["saved", "passed", "seen", "alerts"]);
+const UNTIMED_PARTS = new Set(["saved", "passed", "hidden", "seen", "alerts"]);
 // The same for every device in the end, so the higher one is the newer one.
 const KEEP_HIGHEST = new Set(["level", "tourVersion", "seenUpTo"]);
 // Lists where each entry is its own event, even when two share an item's id.
