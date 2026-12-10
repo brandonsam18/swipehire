@@ -5941,10 +5941,17 @@ body.splash-open {
 
 /* Today's plan */
 
-.plan-line {
-  width: 100%;
-  min-height: 44px;
+/* Today's plan and the weekly goal share one row. */
+.today-row {
+  display: flex;
+  gap: 8px;
   margin-bottom: 12px;
+}
+
+.plan-line {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
   padding: 0 16px;
   border: 1px solid var(--accent);
   border-radius: 14px;
@@ -6062,11 +6069,231 @@ body.splash-open {
   text-decoration: line-through;
 }
 
+/* Weekly goal */
+
+.goal-line {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  min-width: 150px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.goal-line[hidden] {
+  display: none;
+}
+
+.plan-line[hidden] + .goal-line {
+  flex: 1 1 auto;
+}
+
+.goal-line.unset {
+  border-style: dashed;
+  color: var(--accent);
+}
+
+.goal-line.unset .goal-track {
+  display: none;
+}
+
+.goal-line.done {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.goal-line-text {
+  white-space: nowrap;
+}
+
+.goal-track {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.goal-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.4s ease;
+}
+
+.goal-question {
+  margin: 14px 0 8px;
+  font-weight: 700;
+}
+
+.goal-choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.goal-choice {
+  min-height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.goal-choice[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.goal-form {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.goal-form label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.goal-form-row {
+  display: flex;
+  gap: 8px;
+}
+
+.goal-form-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.goal-fine-print {
+  margin: 14px 0 6px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.goal-weeks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goal-week {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  text-align: center;
+}
+
+.goal-week.hit {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.goal-week.open {
+  border-style: dashed;
+}
+
+.goal-week-mark {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.goal-week.hit .goal-week-mark {
+  color: var(--accent);
+}
+
+.goal-week.missed .goal-week-mark,
+.goal-week-label {
+  color: var(--muted);
+}
+
+.goal-week-count {
+  font-weight: 700;
+}
+
+.goal-week-label {
+  font-size: 0.75rem;
+}
+
 @media (max-width: 640px) {
+  .today-row {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
   .plan-line {
     min-height: 40px;
-    margin-bottom: 10px;
     padding: 0 14px;
+  }
+
+  .plan-line,
+  .goal-line {
+    font-size: 0.95rem;
+    line-height: 1.2;
+  }
+
+  /* One line beside the goal: long messages end in "…", with the arrow pinned right. */
+  .plan-line {
+    position: relative;
+    overflow: hidden;
+    padding-right: 26px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .plan-line::after {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    float: none;
+    transform: translateY(-50%);
+  }
+
+  /* Just "🎯 3/10" and the bar, so Today's plan keeps its room. */
+  .goal-line {
+    min-width: 0;
+    min-height: 40px;
+    gap: 4px;
+    padding: 3px 10px;
+  }
+
+  .goal-track {
+    height: 5px;
+  }
+
+  .goal-line-label {
+    display: none;
   }
 }
 

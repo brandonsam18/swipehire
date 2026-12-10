@@ -4,6 +4,7 @@
 import { sessionCoins } from "./apply-session.js";
 import { battleRewards } from "./bosses.js";
 import { DUEL_REWARD } from "./duels.js";
+import { GOAL_REWARD, goalProgress } from "./goal.js";
 import { PREP_REWARD, completedPrepCount } from "./prep.js";
 import { REGIONS, clearedRegions } from "./quest-map.js";
 import { SKILL_REWARD } from "./skill-gaps.js";
@@ -221,8 +222,9 @@ function levelFor(xp) {
  * @param plansDone days that everything on Today's plan got done
  * @param duelDays days that a practice duel was finished
  * @param skillDays days that a skill quest was finished
+ * @param goals the weekly goals the player set (see goal.js)
  */
-export function computeProgress(applications, savedDates, { now = new Date(), frozenDays = [], challengeWins = 0, plansDone = 0, duelDays = 0, skillDays = 0 } = {}) {
+export function computeProgress(applications, savedDates, { now = new Date(), frozenDays = [], challengeWins = 0, plansDone = 0, duelDays = 0, skillDays = 0, goals = [] } = {}) {
   const days = groupByDay(applications, savedDates);
   const todayKey = dayKey(now);
   const appliedDays = new Set([...days].filter(([, day]) => day.applications.length > 0).map(([key]) => key));
@@ -272,7 +274,9 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
   const prepDone = completedPrepCount(applications);
   const battles = battleRewards(applications);
   const weekly = weeklyProgress(applications, savedDates, now);
+  const goal = goalProgress(applications, goals, now);
   const xp =
+    goal.weeksHit * GOAL_REWARD.xp +
     weekly.challengesDone * WEEKLY_REWARD.xp +
     stageReward.xp +
     followUps * FOLLOW_UP_REWARD.xp +
@@ -309,6 +313,8 @@ export function computeProgress(applications, savedDates, { now = new Date(), fr
     flawlessWins: battles.chests,
     weekly,
     weeklyCoins: weekly.challengesDone * WEEKLY_REWARD.coins,
+    goal,
+    goalCoins: goal.weeksHit * GOAL_REWARD.coins,
     stageCounts,
     streakDays,
     todayKey,

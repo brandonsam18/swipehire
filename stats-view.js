@@ -159,6 +159,38 @@ export function renderSectionButtons(current, withNews, choose) {
 }
 
 /** The Progress section, from computeStats() and the player's streaks. */
+function weekLabel(week, isThisWeek) {
+  if (isThisWeek) return "This week";
+  const [year, month, day] = week.split("-").map(Number);
+  return formatDay(new Date(year, month - 1, day));
+}
+
+// The last few weeks of the weekly goal (see goal.js) as hit or missed, and weeks in a row.
+function createGoalCard(goal, openGoal) {
+  const inARow = goal.inARow > 0 ? `${goal.inARow} week${goal.inARow === 1 ? "" : "s"} in a row` : "No weeks in a row yet";
+  const card = createCard("🎯 Weekly goal", goal.target === null ? "Your goal is off. Past weeks are still here." : `${goal.target} applications a week · ${inARow}`);
+  const list = createElement("ul", "goal-weeks");
+  for (const week of goal.history) {
+    const isThisWeek = week.week === goal.week;
+    const state = week.hit ? "hit" : isThisWeek ? "open" : "missed";
+    const item = createElement("li", `goal-week ${state}`);
+    const mark = { hit: "✓", open: "…", missed: "✗" }[state];
+    const status = { hit: "reached", open: "in progress", missed: "missed" }[state];
+    item.setAttribute("aria-label", `${weekLabel(week.week, isThisWeek)}: ${week.count} of ${week.target}, ${status}`);
+    item.append(
+      createElement("span", "goal-week-mark", mark),
+      createElement("span", "goal-week-count", `${week.count}/${week.target}`),
+      createElement("span", "goal-week-label", weekLabel(week.week, isThisWeek)),
+    );
+    list.append(item);
+  }
+  const change = createElement("button", "button button-secondary goal-change", goal.target === null ? "Set a goal" : "Change goal");
+  change.type = "button";
+  change.addEventListener("click", openGoal);
+  card.append(list, change);
+  return card;
+}
+
 // A fresh start for a hunt that's over, offer or not (see seasons.js).
 function createSeasonCard(startSeason) {
   const card = createCard("🌱 Hunt over?", "Start a new season for next year's internships. Every application taught you something. Your level, coins, and trophies come with you, and this season's applications move to 📦 Past seasons in Browse.");
@@ -170,7 +202,7 @@ function createSeasonCard(startSeason) {
 }
 
 /** `startSeason` is null until there have been enough applications for a new season to make sense. */
-export function renderProgress(stats, { currentStreak, bestStreak }, bossesBeaten, { startSeason = null } = {}) {
+export function renderProgress(stats, { currentStreak, bestStreak, goal }, bossesBeaten, { startSeason = null, openGoal = () => {} } = {}) {
   if (stats.total === 0) {
     const empty = createElement("div", "stats-empty");
     empty.append(
@@ -210,7 +242,8 @@ export function renderProgress(stats, { currentStreak, bestStreak }, bossesBeate
   );
   facts.append(factTiles);
 
-  statsContent.replaceChildren(tiles, createWeeklyChart(stats.weeks), pipeline, facts, ...(startSeason ? [createSeasonCard(startSeason)] : []));
+  const goalCard = goal.history.length > 0 ? [createGoalCard(goal, openGoal)] : [];
+  statsContent.replaceChildren(tiles, ...goalCard, createWeeklyChart(stats.weeks), pipeline, facts, ...(startSeason ? [createSeasonCard(startSeason)] : []));
 }
 
 export function renderCollection(questMap, albumCard) {

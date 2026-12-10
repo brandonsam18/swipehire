@@ -6,6 +6,7 @@ import { mergeAlerts } from "./alerts.js";
 import { emptyAnswers, mergeAnswers } from "./answers.js";
 import { emptyPlan, mergePlans } from "./daily-plan.js";
 import { emptyDuels, mergeDuels } from "./duels.js";
+import { mergeGoals } from "./goal.js";
 import { emptyResume } from "./resume.js";
 import { mergeResumes } from "./resume-versions.js";
 import { mergeSeasons } from "./seasons.js";
@@ -28,6 +29,7 @@ const GUEST_STORAGE_KEYS = {
   learning: "learning",
   duels: "duels",
   seasons: "seasons",
+  goals: "weeklyGoals",
 };
 // Waits for a pause in swiping so a burst of swipes becomes one save.
 const CLOUD_SAVE_DELAY_MS = 800;
@@ -67,6 +69,8 @@ export const activity = {
   duels: emptyDuels(),
   // When each new season began (see seasons.js).
   seasons: [],
+  // The weekly application goal, by the week it was set (see goal.js).
+  goals: [],
 };
 
 // Keeps a logged-in player's progress matched with their account; null for guests.
@@ -125,6 +129,7 @@ function replaceActivity(source) {
   activity.plan = { ...emptyPlan(), ...source.plan };
   activity.duels = { ...emptyDuels(), ...source.duels };
   activity.seasons = source.seasons ?? [];
+  activity.goals = source.goals ?? [];
 }
 
 // The account's progress wins wherever both have an entry for the same posting.
@@ -152,6 +157,7 @@ function mergeActivity(account, guest) {
   merged.plan = mergePlans(account.plan, guest.plan);
   merged.duels = mergeDuels(account.duels, guest.duels);
   merged.seasons = mergeSeasons(account.seasons, guest.seasons);
+  merged.goals = mergeGoals(account.goals, guest.goals);
   return merged;
 }
 

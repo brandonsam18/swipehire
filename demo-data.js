@@ -18,6 +18,9 @@ const APPLICATIONS_BY_DAY = [
   [14, 1], [15, 3], [18, 2], [22, 1], [23, 5], [29, 2], [34, 1], [35, 2], [41, 3], [64, 2],
 ];
 const UNOPENED_CHESTS = 2;
+// A goal of 10 a week, set 5 weeks ago, so Stats shows some weeks hit and some missed.
+const DEMO_GOAL = 10;
+const DEMO_GOAL_WEEKS_AGO = 5;
 // Resume versions, newest first, by the first application (counting from the newest) sent with each.
 const VERSION_STARTS = [["data", 0], ["software", 4], ["general", 20]];
 
@@ -185,7 +188,8 @@ export function buildDemo(now = new Date()) {
     ...SAVED_JOBS.map((job, index) => samplePosting(`demo-saved-${index}`, job, daysBefore(now, index + 4))),
   ];
   const doneDays = [1, 2, 4].map((daysAgo) => dayKey(daysBefore(now, daysAgo)));
-  const progress = computeProgress(applications, Object.values(saved), { now, plansDone: doneDays.length });
+  const goals = [{ id: weekKey(daysBefore(now, DEMO_GOAL_WEEKS_AGO * 7)), target: DEMO_GOAL }];
+  const progress = computeProgress(applications, Object.values(saved), { now, plansDone: doneDays.length, goals });
   const openedChests = Math.max(0, chestsEarned(progress) - UNOPENED_CHESTS);
   const wallet = {
     ...emptyWallet(),
@@ -207,6 +211,7 @@ export function buildDemo(now = new Date()) {
       contacts: Object.fromEntries(CONTACTS.map(([name, company, how], index) => [`demo-contact-${index}`, { name, company, how, addedAt: now.toISOString() }])),
       learning: { docker: { startedAt: daysBefore(now, 3).toISOString() } },
       dailyPlan: { day: "", items: [], checked: [], doneDays },
+      weeklyGoals: goals,
       resume: {
         text: "Python, Java, JavaScript, SQL, machine learning, data analysis, Git",
         fileName: "",

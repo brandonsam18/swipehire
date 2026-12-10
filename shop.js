@@ -50,6 +50,7 @@ export function coinsEarned(progress) {
     (progress.skillCoins ?? 0) +
     (progress.battleCoins ?? 0) +
     (progress.sessionCoins ?? 0) +
+    (progress.goalCoins ?? 0) +
     (progress.weeklyCoins ?? 0)
   );
 }

@@ -33,6 +33,8 @@ import { createReferralButton, openContacts, setUpContacts } from "./contacts-vi
 import { DEMO_USER, SAMPLE_SOURCE } from "./demo-data.js";
 import { demo, isDemo } from "./demo-mode.js";
 import { setUpHomeScreen, updateHomeScreenCard } from "./home-screen-view.js";
+import { GOAL_REWARD, withGoal } from "./goal.js";
+import { openGoalDialog, renderGoal, setUpGoal } from "./goal-view.js";
 import { renderSessionStart, setUpApplySession } from "./apply-session-view.js";
 import { sessionQueue } from "./apply-session.js";
 import { setUpFeedback, showOwnerTools } from "./feedback-view.js";
@@ -699,6 +701,7 @@ function renderTrophies(achievements) {
 }
 
 function renderHud() {
+  renderGoal(progress.goal);
   document.getElementById("level-number").textContent = String(progress.level);
   document.getElementById("topbar-level").textContent = String(progress.level);
   document.getElementById("level-title").textContent = progress.title;
@@ -774,6 +777,14 @@ function celebrateChanges(previous, current, seenAchievementIds, previousLevel) 
       isBigMoment = true;
     }
   }
+  // Once a week, even if an undo and a redo cross the line again.
+  const { goal } = current;
+  if (goal.hit && !previous.goal.hit && goal.week === previous.goal.week && activity.seen.goalCelebrated !== goal.week) {
+    showToast(`🎯 Weekly goal reached: ${goal.count} of ${goal.target}!  +${GOAL_REWARD.xp} XP · +${GOAL_REWARD.coins} 🪙`, "trophy");
+    activity.seen = { ...activity.seen, goalCelebrated: goal.week };
+    playCelebration(activity.wallet.celebration);
+    isBigMoment = true;
+  }
   if (current.level > previousLevel) {
     showToast(`⬆️ Level ${current.level} reached: ${current.title}!  +${COINS.perLevelUp} 🪙`, "level");
     isBigMoment = true;
@@ -807,6 +818,7 @@ function computeCurrentProgress() {
     plansDone: activity.plan.doneDays.length,
     duelDays: activity.duels.days.length,
     skillDays: skillDays(activity.learning),
+    goals: activity.goals,
   });
 }
 
@@ -916,7 +928,7 @@ function renderCurrentStats() {
     renderImprove(stats, { skillsCard: createSkillsCard(), resumes, openVersions: openResumeVersions });
   } else {
     const canStartSeason = Object.keys(seasonApplied()).length >= MIN_SEASON_APPLICATIONS;
-    renderProgress(stats, progress, beatenBosses(appliedPostings).length, { startSeason: canStartSeason ? startNewSeason : null });
+    renderProgress(stats, progress, beatenBosses(appliedPostings).length, { startSeason: canStartSeason ? startNewSeason : null, openGoal: openGoalDialog });
   }
 }
 
@@ -2451,6 +2463,14 @@ trophyDialog.addEventListener("click", (event) => {
 });
 document.addEventListener("keydown", handleKeyDown);
 setUpHomeScreen({ closeAccount: () => accountDialog.close() });
+setUpGoal((target) => {
+  activity.goals = withGoal(activity.goals, target);
+  saveActivity();
+  updateGame({ celebrate: true });
+  if (viewMode === "stats") renderCurrentStats();
+  if (target === null) showToast("🎯 Weekly goal turned off.", "info");
+  else if (!progress.goal.hit) showToast(`🎯 Goal set: ${target} applications a week. ${progress.goal.count} so far this week.`, "info");
+});
 // Keeps a copy of SwipeHire's files so it opens with no signal (see sw.js).
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 accountButton.addEventListener("click", () => {

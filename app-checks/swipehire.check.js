@@ -365,3 +365,37 @@ test("an apply session goes from one saved job to the next, and skipped ones sta
   await expect(page.locator("#posting-list .posting")).toHaveCount(savedBefore - 2);
   await expect(page.locator("#posting-list")).toContainText(skipped);
 });
+
+test("a weekly goal fills as you apply, celebrates once it's reached, and Undo moves it back", async ({ player, page }) => {
+  await player.start();
+  const goalLine = page.locator("#goal-line");
+  await expect(goalLine).toContainText("goal");
+  await goalLine.click();
+  const dialog = page.locator("#goal-dialog");
+  await dialog.getByLabel("Your own number").fill("2");
+  await dialog.getByRole("button", { name: "Set", exact: true }).click();
+  await expect(dialog.getByRole("alert"), "too small a goal is refused").toContainText("from 3 to 100");
+  await dialog.getByLabel("Your own number").fill("3");
+  await dialog.getByRole("button", { name: "Set", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(goalLine).toContainText("0/3");
+
+  await player.press("Mark applied");
+  await expect(goalLine).toContainText("1/3");
+  await player.press("Mark applied");
+  await expect(goalLine).toContainText("2/3");
+  const coinsBefore = await player.coins();
+  await player.press("Mark applied");
+  await expect(goalLine).toContainText("3/3 ✓");
+  await expect(page.locator(".toast").filter({ hasText: "Weekly goal reached" })).toBeVisible();
+  expect(await player.coins() - coinsBefore, "the bonus comes on top of the application's coins").toBeGreaterThanOrEqual(30);
+
+  await player.press("Undo last swipe");
+  await expect(goalLine).toContainText("2/3");
+  await expect(goalLine).not.toContainText("✓");
+  await player.reload();
+  await expect(goalLine, "the goal is still set after a reload").toContainText("2/3");
+  await player.openTab("Stats");
+  await expect(page.locator(".stats-card").filter({ hasText: "Weekly goal" })).toContainText("3 applications a week");
+  await player.expectNoSidewaysScroll();
+});

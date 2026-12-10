@@ -70,12 +70,12 @@ export function renderPlan(rows, { acceptedCompany = null } = {}) {
     return;
   }
   const left = rows.filter((row) => !row.done).length;
-  const things = `${left} ${left === 1 ? "thing" : "things"}`;
   line.hidden = false;
   line.classList.toggle("done", left === 0);
-  if (acceptedCompany) line.textContent = `🎓 Season complete · ${left === 0 ? "all done today ✓" : `${things} left today`}`;
-  else if (left === 0) line.textContent = "☀️ Today's plan: all done ✓";
-  else line.textContent = left === rows.length ? `☀️ Today: ${things} to do` : `☀️ Today: ${things} left`;
+  // Short, so it fits beside the weekly goal on a phone.
+  if (acceptedCompany) line.textContent = `🎓 Season complete · ${left === 0 ? "all done ✓" : `${left} left`}`;
+  else if (left === 0) line.textContent = "☀️ Today: all done ✓";
+  else line.textContent = left === rows.length ? `☀️ Today: ${left} to do` : `☀️ Today: ${left} left`;
   document.getElementById("plan-note").textContent =
     left === 0
       ? `All done! You earned +${PLAN_REWARD.xp} XP and ${PLAN_REWARD.coins} coins. A new plan comes tomorrow.`
