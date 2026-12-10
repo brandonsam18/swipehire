@@ -294,3 +294,32 @@ test("no one can make themselves an owner", async () => {
   assert.equal((await remove("brandon", "owners/brandon")).ok, false);
   assert.ok((await read("brandon", "owners/brandon")).ok);
 });
+
+// One all-or-nothing step, like the transaction in delete-account-api.js.
+async function removeTogether(uid, paths) {
+  const writes = paths.map((path) => ({ delete: `projects/${PROJECT}/databases/(default)/documents/${path}` }));
+  const response = await fetch(`${DOCUMENTS}:commit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenFor(uid)}` },
+    body: JSON.stringify({ writes }),
+  });
+  return response.ok;
+}
+
+test("deleting an account removes everything of the player's, races underway included, and nothing of anyone else's", async () => {
+  await makeFriends();
+  await write("ava", "users/ava", { applied: {} });
+  await write("ava", "friendCodes/SWIPE-AV42", { uid: "ava" });
+  await write("ava", "challenges/ava_ben", challenge("ava", "ben"));
+  const active = { ...challenge("ava", "ben", { status: "active", weekKey: "2026-12-07" }) };
+  await call("PATCH", "challenges/ava_ben", "admin", { fields: { ...toValue(active).mapValue.fields, acceptedAt: { timestampValue: new Date().toISOString() } } });
+  assert.equal((await remove("ava", "challenges/ava_ben")).ok, false, "a race underway can't just be dropped");
+  const everything = ["users/ava", "friendCodes/SWIPE-AV42", "challenges/ava_ben", "profiles/ava"];
+  assert.equal(await removeTogether("ben", everything), false, "only by the player themselves");
+  assert.equal(await removeTogether("ava", [...everything, "profiles/ben"]), false, "not a friend's card");
+  assert.ok((await read("ava", "users/ava")).ok, "all or nothing");
+  assert.ok(await removeTogether("ava", everything));
+  for (const path of everything) assert.equal((await read("admin", path)).status, 404, path);
+  assert.equal((await read("ben", "profiles/ava")).ok, false, "Ben's app takes this to mean she's gone");
+  assert.ok((await read("ben", "profiles/ben")).ok);
+});

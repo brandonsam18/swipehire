@@ -90,7 +90,7 @@ export function showLoadingError(text, onRetry) {
 }
 
 /** closable adds a ✕ for getting back to the game (when opened from the Log in button). */
-export function showWelcomeScreen({ closable }) {
+export function showWelcomeScreen({ closable, message = "" }) {
   clearInterval(tipTimer);
   openSplash();
   showSection(welcomeSection);
@@ -98,7 +98,7 @@ export function showWelcomeScreen({ closable }) {
   accountOptions.hidden = !accountsAvailable;
   accountsUnavailable.hidden = accountsAvailable;
   setBusy(false);
-  showAuthMessage("");
+  showAuthMessage(message, "info");
   const invite = currentInvite();
   welcomeInvite.hidden = !invite;
   welcomeTagline.hidden = Boolean(invite);

@@ -5361,6 +5361,70 @@ body.splash-open {
   overflow-wrap: anywhere;
 }
 
+/* Quiet, and away from Log out, so it isn't tapped by mistake. */
+.delete-account-link {
+  display: block;
+  min-height: 44px;
+  margin: 12px 0 -8px;
+  color: var(--muted);
+}
+
+.delete-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+
+.delete-dialog p {
+  margin: 0 0 12px;
+}
+
+.delete-list {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.delete-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+/* An author display would win over the hidden attribute. */
+.delete-form .own-field[hidden] {
+  display: none;
+}
+
+/* Text under 16px makes iPhones zoom in when a field is tapped. */
+.delete-form .answer-input {
+  font-size: 1rem;
+}
+
+.delete-dialog .delete-message {
+  margin: 0;
+  font-weight: 600;
+}
+
+.delete-message:empty {
+  display: none;
+}
+
+.delete-message.info {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.delete-form .own-actions {
+  flex-wrap: wrap;
+}
+
+.delete-button {
+  background: #b3261e;
+  color: #fff;
+}
+
+.delete-button:disabled {
+  opacity: 0.45;
+}
+
 .sync-status {
   margin: 0 0 16px;
   font-size: 0.85rem;

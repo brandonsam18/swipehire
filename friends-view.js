@@ -900,6 +900,11 @@ export function showFriends() {
   refresh();
 }
 
+/** How many friends the player has, or null if they haven't set up Friends (or it isn't known yet). */
+export function friendCount() {
+  return myCard?.friends.length ?? null;
+}
+
 /** Called when the player logs in or out. */
 export function setFriendsUser(nextUser) {
   user = nextUser;

@@ -3,6 +3,7 @@ import {
   activity,
   flushCloudSave,
   forgetAccountCopy,
+  forgetDeletedAccount,
   keepUnsavedProgress,
   guestActivitySummary,
   saveActivity,
@@ -37,6 +38,7 @@ import { GOAL_REWARD, withGoal } from "./goal.js";
 import { hiddenCompanyNames, hiddenKey, hiddenMessage, hideCompany, isHiddenCompany, unhideCompany, withoutHidden } from "./hidden-companies.js";
 import { describeCounts, matchRows, withImportedStages } from "./import-list.js";
 import { openImport, setUpImport } from "./import-view.js";
+import { openDeleteAccount, setUpDeleteAccount } from "./delete-account-view.js";
 import { passedAgo, passedRoles, postingFinder } from "./passed.js";
 import { openGoalDialog, renderGoal, setUpGoal } from "./goal-view.js";
 import { renderSessionStart, setUpApplySession } from "./apply-session-view.js";
@@ -46,7 +48,7 @@ import { createCalendarMenu, openDetails, setUpDetails, toggleBoss } from "./det
 import { saveFile } from "./download.js";
 import { buildCsv, exportFileName, exportRows } from "./export.js";
 import { FIELDS, fieldById, fieldIdOf } from "./fields.js";
-import { answerInvite, checkFriendsDot, lookUpInvite, publishScores, setFriendsUser, setUpFriends, showFriends } from "./friends-view.js";
+import { answerInvite, checkFriendsDot, friendCount, lookUpInvite, publishScores, setFriendsUser, setUpFriends, showFriends } from "./friends-view.js";
 import { playerScores } from "./friends.js";
 import {
   ACHIEVEMENTS,
@@ -2363,6 +2365,50 @@ async function handleLogOut() {
   showWelcomeScreen({ closable: true });
 }
 
+// ---------- Deleting the account (see delete-account-view.js) ----------
+
+let deletingAccount = false;
+
+// Shown on the welcome screen, which covers everything else.
+async function leaveDeletedAccount(uid, message) {
+  forgetDeletedAccount(uid);
+  for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+  saveJson(STORAGE_KEYS.playingAsGuest, false);
+  await logOut();
+  document.getElementById("auth-form").reset();
+  showWelcomeScreen({ closable: false, message });
+}
+
+// Deleted on another device while this one was still logged in.
+function handleAccountGone() {
+  if (deletingAccount || !currentUser) return;
+  deletingAccount = true;
+  leaveDeletedAccount(currentUser.uid, "This account was deleted, so you've been logged out.").finally(() => (deletingAccount = false));
+}
+
+let uidToDelete = null;
+
+// This device is about to see the account disappear, and mustn't save anything back to it.
+async function prepareToDelete() {
+  deletingAccount = true;
+  uidToDelete = currentUser.uid;
+  await flushCloudSave();
+  setFriendsUser(null);
+}
+
+async function handleDeleteClosed({ dataDeleted, finished }) {
+  if (!deletingAccount) return;
+  if (dataDeleted) {
+    const message = finished
+      ? "Your account and everything in it are deleted. Good luck out there!"
+      : "Your information is deleted, but your login isn't. To finish, log in again and choose Delete my account.";
+    await leaveDeletedAccount(uidToDelete, message);
+  } else {
+    setFriendsUser(currentUser);
+  }
+  deletingAccount = false;
+}
+
 function playAsGuest() {
   saveJson(STORAGE_KEYS.playingAsGuest, true);
   hideSplash();
@@ -2734,6 +2780,19 @@ accountDialog.addEventListener("click", (event) => {
   if (event.target === accountDialog) accountDialog.close();
 });
 document.getElementById("log-out-button").addEventListener("click", handleLogOut);
+setUpDeleteAccount({
+  uid: () => uidToDelete,
+  activity: () => activity,
+  friendCount,
+  canDownload: () => Object.keys(appliedPostings).length + Object.keys(savedPostings).length > 0,
+  download: downloadSpreadsheet,
+  beforeDelete: prepareToDelete,
+  closed: handleDeleteClosed,
+});
+document.getElementById("delete-account-button").addEventListener("click", () => {
+  accountDialog.close();
+  openDeleteAccount();
+});
 // Sends any waiting save before the tab is hidden or closed.
 document.addEventListener("visibilitychange", () => {
   // Kept here too, since phones can stop a page before the save goes through.
@@ -2754,7 +2813,7 @@ document.getElementById("plan-new-season").addEventListener("click", startNewSea
 showLoadingScreen();
 setUpThemeToggle(document.getElementById("theme-toggle"));
 setUpWelcomeScreen({ onGuest: playAsGuest });
-setSyncHooks({ status: handleSyncStatus, progressArrived: showArrivedProgress, canReplace: canShowArrivedProgress });
+setSyncHooks({ status: handleSyncStatus, progressArrived: showArrivedProgress, canReplace: canShowArrivedProgress, accountGone: handleAccountGone });
 renderAccountButton();
 watchUser(handleUserChanged);
 loadPostings();

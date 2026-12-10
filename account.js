@@ -108,14 +108,21 @@ export async function updateCloudProgress(userId, change) {
   });
 }
 
-/** Calls listener(progress) each time any device saves. Returns a function that stops listening. */
+/**
+ * Calls listener(progress) each time any device saves, or with null if the server says the
+ * account holds nothing. Returns a function that stops listening.
+ */
 export function watchCloudProgress(userId, listener) {
   let stopped = false;
   let unsubscribe = () => {};
   loadFirebase().then(({ db, doc, onSnapshot }) => {
     if (stopped) return;
     // Firebase reconnects by itself; an error here means the player logged out.
-    unsubscribe = onSnapshot(doc(db, "users", userId), (snapshot) => listener(snapshot.exists() ? snapshot.data() : null), () => {});
+    unsubscribe = onSnapshot(doc(db, "users", userId), (snapshot) => {
+      if (snapshot.exists()) listener(snapshot.data());
+      // With no signal, Firestore also says "nothing there" until it hears from the server.
+      else if (!snapshot.metadata.fromCache) listener(null);
+    }, () => {});
   });
   return () => {
     stopped = true;
@@ -135,6 +142,9 @@ const ERROR_MESSAGES = {
   "auth/network-request-failed": "Couldn't reach the server. Check your connection.",
   "auth/popup-closed-by-user": "The Google window was closed before signing in.",
   "auth/popup-blocked": "Your browser blocked the Google window. Allow pop-ups and try again.",
+  "auth/user-mismatch": "That's a different account. Choose the one you're logged in with.",
+  "auth/requires-recent-login": "Log in again to show it's you.",
+  unavailable: "Couldn't reach the server. Check your connection and try again.",
   "auth/unauthorized-domain": "This website isn't on the Firebase project's allowed list yet.",
 };
 

@@ -82,7 +82,7 @@ export const activity = {
 // Keeps a logged-in player's progress matched with their account; null for guests.
 let sync = null;
 let cloudSaveTimer = null;
-let syncHooks = { status: () => {}, progressArrived: () => {}, canReplace: () => true };
+let syncHooks = { status: () => {}, progressArrived: () => {}, canReplace: () => true, accountGone: () => {} };
 
 function readJson(key) {
   try {
@@ -214,6 +214,17 @@ function readAccountCopy(id) {
   }
 }
 
+/** Stops saving to an account that was deleted, and forgets everything of it on this device. */
+export function forgetDeletedAccount(id) {
+  stopSync();
+  forgetAccountCopy(id);
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(`${UNSAVED_KEY}:${id}`)) localStorage.removeItem(key);
+  } catch {
+    // Nothing was kept if storage is blocked.
+  }
+}
+
 /** Forgets the account's copy on this device, when the player logs out. */
 export function forgetAccountCopy(id) {
   try {
@@ -247,15 +258,28 @@ export async function useAccount(id, { includeGuestProgress }) {
   stopSync();
   replaceActivity(account);
   let started = false;
+  // Once it has held something, holding nothing means it was deleted (maybe on another
+  // device), and saving to it would bring it back.
+  let existed = Object.keys(account).length > 0;
+  const noticeDeleted = (progress) => {
+    if (progress) existed = true;
+    else if (existed) syncHooks.accountGone();
+    return !progress && existed;
+  };
   sync = createSync({
     cloud: {
       update: async (change) => {
-        const saved = await updateCloudProgress(id, change);
+        const saved = await updateCloudProgress(id, (progress) => {
+          if (noticeDeleted(progress)) throw new Error("This account was deleted");
+          return change(progress);
+        });
+        existed = true;
         keepAccountCopy(id, saved);
         return saved;
       },
       watch: (listener) =>
         watchCloudProgress(id, (account) => {
+          if (noticeDeleted(account)) return;
           keepAccountCopy(id, account);
           listener(account);
         }),
@@ -309,7 +333,7 @@ export function keepUnsavedProgress() {
 /**
  * `status(status)` hears "saving", "saved", "error", "outdated", or "local-error".
  * `progressArrived()` runs after changes from another device are in `activity`, which
- * waits until `canReplace()`.
+ * waits until `canReplace()`. `accountGone()` runs if the account was deleted.
  */
 export function setSyncHooks(hooks) {
   syncHooks = hooks;

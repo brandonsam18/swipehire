@@ -872,6 +872,28 @@
       <button id="home-screen-offer" class="button button-secondary" type="button" hidden>📲 Add to home screen</button>
       <a class="button button-secondary account-demo-link" href="?demo">👀 Open the demo</a>
       <button id="log-out-button" class="button button-secondary" type="button">Log out</button>
+      <button id="delete-account-button" class="link-button delete-account-link" type="button">Delete my account</button>
+    </dialog>
+
+    <dialog id="delete-dialog" class="trophy-dialog delete-dialog" aria-labelledby="delete-heading">
+      <div class="dialog-header">
+        <h2 id="delete-heading">Delete your account?</h2>
+        <button id="delete-close" class="icon-button" type="button" aria-label="Close without deleting">✕</button>
+      </div>
+      <p>This erases everything below from every device. <strong>It can't be undone.</strong></p>
+      <ul id="delete-list" class="delete-list"></ul>
+      <p class="answers-warning">Feedback you sent stays, because it's anonymous and can't be traced to you. Friends keep the results of races you finished.</p>
+      <button id="delete-download" class="button button-secondary" type="button"></button>
+      <form id="delete-form" class="delete-form" novalidate>
+        <label id="delete-password-row" class="own-field" hidden>Your password, to show it's you<input id="delete-password" class="answer-input" type="password" autocomplete="current-password" /></label>
+        <p id="delete-google-note" class="answers-warning" hidden>Google will ask you to log in again first, to show it's you.</p>
+        <label class="own-field">Type DELETE to confirm<input id="delete-word" class="answer-input" autocomplete="off" autocapitalize="characters" spellcheck="false" /></label>
+        <p id="delete-message" class="delete-message" role="alert"></p>
+        <div class="own-actions">
+          <button id="delete-submit" class="button delete-button" type="submit" disabled>Delete my account forever</button>
+          <button id="delete-cancel" class="button button-secondary" type="button">Keep it</button>
+        </div>
+      </form>
     </dialog>
 
     <dialog id="session-dialog" class="trophy-dialog session-dialog" aria-labelledby="session-heading">

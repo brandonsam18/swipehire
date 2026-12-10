@@ -99,9 +99,12 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/challenges/$(request.resource.data.to + "_" + request.auth.uid));
       allow update: if signedIn() && (acceptChallenge() || reportProgress("from") || reportProgress("to"));
       // Pending ones can be declined or cancelled. Finished ones are cleared once both
-      // players have seen the result, or by a player who saw it after 14 days.
+      // players have seen the result, or by a player who saw it after 14 days. Deleting an
+      // account clears all of them: the player's card goes in the same step, so nobody can
+      // use this to get out of a race they're losing.
       allow delete: if signedIn() && request.auth.uid in [resource.data.from, resource.data.to] && (
         resource.data.status == "pending"
+        || !existsAfter(/databases/$(database)/documents/profiles/$(request.auth.uid))
         || (resource.data.get("fromSeen", false) == true && resource.data.get("toSeen", false) == true)
         || (resource.data.get(seenField(), false) == true && request.time > resource.data.acceptedAt + duration.value(14, "d")));
     }
