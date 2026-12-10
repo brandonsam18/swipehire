@@ -524,6 +524,23 @@ h2,
   box-shadow: var(--shadow-sm);
 }
 
+.tab {
+  white-space: nowrap;
+}
+
+/* Four tabs across a 320-wide phone: they share the row instead of overflowing it. */
+@media (max-width: 640px) {
+  .tabs {
+    display: flex;
+    width: 100%;
+  }
+
+  .tab {
+    flex: 1 1 auto;
+    padding: 0 8px;
+  }
+}
+
 .summary {
   margin: 0;
   color: var(--muted);

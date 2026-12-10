@@ -34,6 +34,7 @@ import { DEMO_USER, SAMPLE_SOURCE } from "./demo-data.js";
 import { demo, isDemo } from "./demo-mode.js";
 import { setUpHomeScreen, updateHomeScreenCard } from "./home-screen-view.js";
 import { GOAL_REWARD, withGoal } from "./goal.js";
+import { passedAgo, passedRoles, postingFinder } from "./passed.js";
 import { openGoalDialog, renderGoal, setUpGoal } from "./goal-view.js";
 import { renderSessionStart, setUpApplySession } from "./apply-session-view.js";
 import { sessionQueue } from "./apply-session.js";
@@ -1660,6 +1661,7 @@ function createSkeletonItem() {
 const EMPTY_LIST_TEXT = {
   applied: "No applications yet. Swipe up in Discover or press \"Mark applied\" after you apply. Applied somewhere else? Use + Add an internship.",
   saved: "Nothing saved yet. Swipe right in Discover or press ☆ to save postings for later.",
+  passed: "Internships you swipe left on show up here, in case you change your mind.",
   all: "No internships match these filters. Try clearing the search or picking \"Anywhere\".",
 };
 
@@ -1675,8 +1677,13 @@ function trackedPostings() {
 function renderBrowse() {
   if (!postingsLoaded) return;
   renderPipeline();
+  renderPassedCount();
   const own = ownPostings();
   const everything = own.length > 0 ? [...own, ...allPostings].sort((a, b) => b.date_posted - a.date_posted) : allPostings;
+  if (statusFilter === "passed") {
+    renderPassedList();
+    return;
+  }
   const source = statusFilter === "all" ? everything : trackedPostings();
   const search = currentSearch();
   let matching = source.filter((posting) => matchesFilters(posting, search) && matchesStatus(posting));
@@ -1695,6 +1702,77 @@ function renderBrowse() {
   listMessage.textContent = EMPTY_LIST_TEXT[statusFilter];
   renderSeasonNote();
   renderSessionStart(statusFilter === "saved");
+}
+
+// ---------- Passed (see passed.js) ----------
+
+// Roles passed on that aren't being tracked since, newest pass first.
+function currentPassedRoles() {
+  const find = postingFinder([...allPostings, ...closedPostings]);
+  return passedRoles(passedPostings, find).filter(({ posting }) => !openingsOf(posting).some(isTracked));
+}
+
+function renderPassedList() {
+  const search = currentSearch();
+  // A role fits if any of its cities does, like its card in Discover.
+  const matching = currentPassedRoles().filter(({ posting }) => openingsOf(posting).some((opening) => matchesFilters(opening, search)));
+  summary.textContent = `${matching.length.toLocaleString()} passed`;
+  postingList.replaceChildren(...matching.slice(0, visibleCount).map(createPassedItem));
+  showMoreButton.hidden = matching.length <= visibleCount;
+  listMessage.hidden = matching.length > 0;
+  listMessage.textContent = Object.keys(passedPostings).length > 0 && !isEmptySearch(search) ? EMPTY_LIST_TEXT.all : EMPTY_LIST_TEXT.passed;
+  renderSeasonNote();
+  renderSessionStart(false);
+}
+
+function forgetPass(keys) {
+  for (const key of keys) delete passedPostings[key];
+}
+
+function createPassedItem({ posting, passedAt, keys }) {
+  const isClosed = !posting.active;
+  const item = createElement("li", "posting passed");
+  item.dataset.postingId = posting.id;
+  item.classList.toggle("closed", isClosed);
+
+  const tags = createTags(posting);
+  if (isClosed) tags.prepend(createTag("🔒 Closed", "tag-closed"));
+  const info = createElement("div", "posting-info");
+  info.append(createElement("p", "company", posting.company_name), createJobTitle("h2", "title", posting), tags);
+
+  const buttons = createElement("div", "posting-buttons");
+  if (isClosed) {
+    buttons.append(createElement("span", "button button-secondary closed-label", "Posting closed"));
+  } else {
+    const bringBack = createElement("button", "button button-secondary", "↩️ Bring back");
+    bringBack.type = "button";
+    bringBack.setAttribute("aria-label", `Bring back ${posting.title} at ${posting.company_name} to Discover`);
+    bringBack.addEventListener("click", () => {
+      forgetPass(keys);
+      showToast(`↩️ ${posting.company_name} is back in Discover`, "info");
+      afterActivityChange();
+    });
+    const save = createElement("button", "button applied-button", "⭐ Save");
+    save.type = "button";
+    save.setAttribute("aria-label", `Save ${posting.title} at ${posting.company_name}`);
+    save.addEventListener("click", () => {
+      forgetPass(keys);
+      markSaved(posting);
+      afterActivityChange();
+    });
+    buttons.append(createJobDetailsButton(posting), bringBack, save);
+  }
+  const actions = createElement("div", "posting-actions");
+  actions.append(createElement("span", "posted", `Passed ${passedAgo(passedAt)}`), buttons);
+  item.append(createAvatar(posting), info, actions);
+  return item;
+}
+
+// The Passed tab's count, so it's clear there's something to look back at.
+function renderPassedCount() {
+  const tab = [...statusTabs].find((candidate) => candidate.dataset.status === "passed");
+  const count = postingsLoaded ? currentPassedRoles().length : 0;
+  tab.textContent = count > 0 ? `Passed ${count}` : "Passed";
 }
 
 // Under Past seasons, when this one started, and a way back to the last one.

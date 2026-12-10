@@ -399,3 +399,43 @@ test("a weekly goal fills as you apply, celebrates once it's reached, and Undo m
   await expect(page.locator(".stats-card").filter({ hasText: "Weekly goal" })).toContainText("3 applications a week");
   await player.expectNoSidewaysScroll();
 });
+
+test("a passed internship can be found in Browse → Passed, brought back, or saved", async ({ player, page }) => {
+  const [first, second] = POSTINGS;
+  await player.start();
+  await player.openTab("Browse");
+  await page.getByRole("tab", { name: "Passed" }).click();
+  await expect(page.locator("#list-message"), "an empty Passed list explains itself").toContainText("swipe left on");
+
+  await player.openTab("Discover");
+  await player.press("Pass");
+  await expect(player.deckCard, "the passed card leaves the deck").toBeHidden();
+  await expect(page.locator(".deck-card").filter({ hasText: second.company_name })).toBeVisible();
+  await player.press("Pass");
+  await expect(page.locator(".deck-card").filter({ hasText: second.company_name })).toBeHidden();
+  await player.reload();
+  await player.openTab("Browse");
+  const passedTab = page.getByRole("tab", { name: /Passed/ });
+  await expect(passedTab, "the tab counts passes, even after a reload").toHaveText("Passed 2");
+  await passedTab.click();
+  const items = page.locator("#posting-list .posting");
+  await expect(items.first(), "the newest pass comes first").toContainText(second.company_name);
+  await expect(items.first()).toContainText("Passed today");
+  await player.expectNoSidewaysScroll();
+
+  await page.locator("#search-input").fill(first.company_name);
+  await expect(items).toHaveCount(1);
+  await page.getByRole("button", { name: `Bring back ${first.title} at ${first.company_name} to Discover` }).click();
+  await expect(page.locator(".toast").filter({ hasText: "back in Discover" })).toBeVisible();
+  await expect(passedTab).toHaveText("Passed 1");
+  await page.locator("#search-input").fill("");
+
+  await page.getByRole("button", { name: `Save ${second.title} at ${second.company_name}` }).click();
+  await expect(passedTab).toHaveText("Passed");
+  await expect(page.locator("#list-message")).toBeVisible();
+  await page.getByRole("tab", { name: "Saved" }).click();
+  await expect(page.locator("#posting-list")).toContainText(second.company_name);
+
+  await player.openTab("Discover");
+  await expect(player.deckCard, "the one brought back is in the deck again").toBeVisible();
+});
