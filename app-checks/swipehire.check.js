@@ -454,6 +454,96 @@ test("hiding a company clears its internships but keeps saved ones, and can be u
   await expect(player.deckCard, "showing it again puts it back in the deck").toBeVisible();
 });
 
+test("a pasted spreadsheet comes in with its dates and stages, once, and can be taken back", async ({ player, page, isMobile }) => {
+  const [first] = POSTINGS;
+  const list = [
+    "Company\tRole\tDate Applied\tStatus\tNotes",
+    `${first.company_name}\t${first.title}\t12/9/2026\tApplied\t`,
+    "Maple Museum\tCuratorial Intern\t11/3/2026\tInterview\tAsk about housing",
+    "Nectar News\tReporting Intern\t\tRejected\t",
+    ...["Orchid Opera", "Pine Press", "Quartz Quarry"].map((company) => `${company}\tStage Intern\t\tTo apply\t`),
+    "\tMystery Intern\t11/3/2026\tApplied\t",
+  ].join("\n");
+  await player.start();
+  await player.openTab("Browse");
+  const dialog = page.locator("#import-dialog");
+  const check = async () => {
+    await player.press("📥 Import a list");
+    await page.locator("#import-text").fill(list);
+    await player.press("Check my list");
+  };
+  await player.press("📥 Import a list");
+  await player.press("Check my list");
+  await expect(dialog.getByRole("alert"), "an empty list is explained").toContainText("Paste your rows first");
+  await page.getByRole("button", { name: "Close import" }).click();
+
+  await check();
+  await expect(page.locator("#import-summary")).toHaveText("5 ready · 2 can't be added yet");
+  await expect(page.locator(".import-item").first(), "problems come first").toContainText("No date applied");
+  await page.locator("#import-day").fill("2026-11-20");
+  await page.locator("#import-day").blur();
+  await expect(page.locator("#import-summary")).toHaveText("6 ready · 1 can't be added yet");
+  // The smallest phone people still use, where the button's words only just fit.
+  const usualSize = page.viewportSize();
+  if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
+  const pastEdge = await dialog.evaluate((element) => {
+    const edge = element.getBoundingClientRect().right;
+    return [...element.querySelectorAll("*")].filter((child) => child.getBoundingClientRect().right > edge).map((child) => child.id || child.className);
+  });
+  expect(pastEdge, "parts cut off by the panel's edge").toEqual([]);
+  const cutText = await page.locator("#import-add").evaluate((button) => {
+    const text = document.createRange();
+    text.selectNodeContents(button);
+    return text.getBoundingClientRect().width - button.clientWidth;
+  });
+  expect(cutText, "pixels of the button's text cut off").toBeLessThanOrEqual(0);
+  await page.setViewportSize(usualSize);
+  const before = await player.xpText();
+  await player.press("Add 3 applications + 3 saved");
+
+  await expect(page.locator(".toast"), "one message for the whole list").toHaveCount(1);
+  const items = page.locator("#posting-list .posting");
+  await expect(items).toHaveCount(3);
+  const museum = items.filter({ hasText: "Maple Museum" });
+  await expect(museum).toContainText("Applied Nov 3");
+  await expect(museum.getByRole("combobox")).toHaveValue("interview");
+  expect(await player.xpText()).not.toBe(before);
+  await player.reload();
+  await player.openTab("Discover");
+  await expect(page.locator("#deck-count"), "the listed one was matched, so it left the deck").toContainText("3 cards");
+
+  await player.openTab("Browse");
+  await check();
+  await page.locator("#import-day").fill("2026-11-20");
+  await page.locator("#import-day").blur();
+  await expect(page.locator("#import-summary"), "a second time adds nothing").toHaveText("0 ready · 6 already in SwipeHire · 1 can't be added yet");
+  await expect(page.locator("#import-add")).toBeDisabled();
+
+  await player.press("Back");
+  page.once("dialog", (question) => question.accept());
+  await player.press("↩️ Undo import");
+  await page.getByRole("tab", { name: "Applied" }).click();
+  await expect(items).toHaveCount(0);
+  expect(await player.xpText(), "the XP goes back too").toBe(before);
+});
+
+test("a CSV file can be imported, and a wrong column can be fixed", async ({ player, page }) => {
+  await player.start();
+  await player.openTab("Browse");
+  await player.press("📥 Import a list");
+  const choose = (name, text) => page.locator("#import-file").setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
+  await choose("list.xlsx", "PK");
+  await expect(page.locator("#import-error")).toContainText("save it as a CSV file");
+  await choose("list.csv", "Place,What,Date\nMaple Museum,Curatorial Intern,11/3/2026\n");
+  await expect(page.locator("#import-summary"), "no column is called Company").toHaveText("0 ready · 1 can't be added yet");
+  await page.locator("#import-columns").getByLabel("Company").selectOption("Place");
+  await page.locator("#import-columns").getByLabel("Role").selectOption("What");
+  await expect(page.locator("#import-summary")).toHaveText("1 ready");
+  await player.press("Add 1 application");
+  await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("#posting-list .posting")).toHaveCount(0);
+});
+
 test("a passed internship can be found in Browse → Passed, brought back, or saved", async ({ player, page }) => {
   const [first, second] = POSTINGS;
   await player.start();

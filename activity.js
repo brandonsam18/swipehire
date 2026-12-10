@@ -31,6 +31,7 @@ const GUEST_STORAGE_KEYS = {
   duels: "duels",
   seasons: "seasons",
   goals: "weeklyGoals",
+  imports: "imports",
 };
 // Waits for a pause in swiping so a burst of swipes becomes one save.
 const CLOUD_SAVE_DELAY_MS = 800;
@@ -74,6 +75,8 @@ export const activity = {
   seasons: [],
   // The weekly application goal, by the week it was set (see goal.js).
   goals: [],
+  // What the last import added, as { id, at, applied, saved, own }, so it can be taken back (see import-list.js).
+  imports: [],
 };
 
 // Keeps a logged-in player's progress matched with their account; null for guests.
@@ -133,6 +136,7 @@ function replaceActivity(source) {
   activity.duels = { ...emptyDuels(), ...source.duels };
   activity.seasons = source.seasons ?? [];
   activity.goals = source.goals ?? [];
+  activity.imports = source.imports ?? [];
 }
 
 // The account's progress wins wherever both have an entry for the same posting.
@@ -161,6 +165,7 @@ function mergeActivity(account, guest) {
   merged.duels = mergeDuels(account.duels, guest.duels);
   merged.seasons = mergeSeasons(account.seasons, guest.seasons);
   merged.goals = mergeGoals(account.goals, guest.goals);
+  merged.imports = [...(account.imports ?? []), ...(guest.imports ?? [])];
   return merged;
 }
 

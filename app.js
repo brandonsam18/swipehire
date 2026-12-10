@@ -35,6 +35,8 @@ import { demo, isDemo } from "./demo-mode.js";
 import { setUpHomeScreen, updateHomeScreenCard } from "./home-screen-view.js";
 import { GOAL_REWARD, withGoal } from "./goal.js";
 import { hiddenCompanyNames, hiddenKey, hiddenMessage, hideCompany, isHiddenCompany, unhideCompany, withoutHidden } from "./hidden-companies.js";
+import { describeCounts, matchRows, withImportedStages } from "./import-list.js";
+import { openImport, setUpImport } from "./import-view.js";
 import { passedAgo, passedRoles, postingFinder } from "./passed.js";
 import { openGoalDialog, renderGoal, setUpGoal } from "./goal-view.js";
 import { renderSessionStart, setUpApplySession } from "./apply-session-view.js";
@@ -881,6 +883,95 @@ function buildDeckCardContent(posting) {
   return content;
 }
 
+// ---------- Import a list (see import-list.js) ----------
+
+const IMPORTED_SAVE_DAYS_AGO = 30;
+
+function matchImported(entries) {
+  const tracked = [...new Set([...Object.keys(appliedPostings), ...Object.keys(savedPostings)])].map((id) => {
+    const [posting, application] = [postingsById.get(id), appliedPostings[id]];
+    return { id, company: posting?.company_name ?? application?.company ?? "", title: posting?.title ?? application?.title ?? "", url: posting?.url, at: application?.at };
+  });
+  return matchRows(entries, tracked, [...postingsById.values()].filter((posting) => !isOwn(posting) && !isSample(posting)));
+}
+
+function importRows(entries) {
+  const now = Date.now();
+  const record = { id: crypto.randomUUID(), at: new Date(now).toISOString(), applied: [], saved: [], own: [] };
+  const explored = applicationsByPlace(Object.values(appliedPostings));
+  const newestFirst = [...entries].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
+  const added = newestFirst.map((entry, index) => {
+    const id = entry.postingId ?? `own-${crypto.randomUUID()}`;
+    // A moment apart, so lists sorted by when they were added show the newest application first.
+    if (!entry.postingId) {
+      activity.own[id] = { ...entry.details, addedAt: new Date(now - index).toISOString() };
+      record.own.push(id);
+    }
+    return { id, entry };
+  });
+  refreshOwnPostings();
+  for (const { id, entry } of added) {
+    if (entry.saved) {
+      // Saved some day in the past, one a day, so they don't finish today's quests or plan.
+      savedPostings[id] = new Date(now - (IMPORTED_SAVE_DAYS_AGO + record.saved.length) * 86400000).toISOString();
+      record.saved.push(id);
+      continue;
+    }
+    const application = { at: entry.at, fresh: false, ...postingFacts(postingsById.get(id)), ...(entry.notes ? { notes: entry.notes } : {}) };
+    appliedPostings[id] = withImportedStages(application, entry.stages);
+    application.places.filter((place) => !explored.has(place)).forEach(clearFog);
+    record.applied.push(id);
+  }
+  activity.imports = [record];
+  showImported(record);
+}
+
+// One celebration for the whole list, instead of one for every application, trophy, and level.
+function showImported(record) {
+  const before = progress;
+  clearSearchAndFilters();
+  playerActedSinceLoad = true;
+  updateGame({ celebrate: false });
+  const status = record.applied.length > 0 ? "applied" : "saved";
+  selectStatusTab([...statusTabs].find((tab) => tab.dataset.status === status));
+  if (status === "applied" && !record.applied.some((id) => inSeason(appliedPostings[id], activity.seasons))) {
+    stageFilter = "past";
+    resetAndRender();
+  }
+  saveActivity();
+  document.getElementById("pipeline").parentElement.scrollIntoView({ block: "start" });
+  const trophies = progress.achievements.filter((achievement, index) => achievement.unlocked && !before.achievements[index].unlocked).length;
+  const rewards = [`+${(progress.xp - before.xp).toLocaleString()} XP`];
+  if (progress.level > before.level) rewards.push(`level ${progress.level}`);
+  if (trophies > 0) rewards.push(`${trophies} ${trophies === 1 ? "trophy" : "trophies"}`);
+  burstConfetti();
+  playCelebration(activity.wallet.celebration);
+  showToast(`📥 Added ${describeCounts(record.applied.length, record.saved.length)}! ${rewards.join(" · ")}`, "info", { label: "Undo", run: () => undoImport(record) });
+}
+
+const lastImport = () => [...activity.imports].sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
+
+function undoImport(record) {
+  // Already taken back, maybe on another device.
+  if (!activity.imports.some(({ id }) => id === record.id)) return;
+  for (const id of [...record.applied, ...record.saved]) delete appliedPostings[id];
+  // One that was saved before the import goes back to being saved.
+  for (const id of [...record.own, ...record.saved]) delete savedPostings[id];
+  for (const id of record.own) delete activity.own[id];
+  activity.imports = activity.imports.filter(({ id }) => id !== record.id);
+  refreshOwnPostings();
+  afterActivityChange();
+  showToast(`↩️ Took back ${describeCounts(record.applied.length, record.saved.length)}`, "info");
+}
+
+function undoLastImport() {
+  const record = lastImport();
+  const what = describeCounts(record.applied.length, record.saved.length);
+  if (!window.confirm(`Take back ${what}? Anything you've added to them since, like notes and stages, goes too.`)) return false;
+  undoImport(record);
+  return true;
+}
+
 // ---------- Download spreadsheet ----------
 
 function downloadSpreadsheet() {
@@ -1664,7 +1755,7 @@ function createSkeletonItem() {
 }
 
 const EMPTY_LIST_TEXT = {
-  applied: "No applications yet. Swipe up in Discover or press \"Mark applied\" after you apply. Applied somewhere else? Use + Add an internship.",
+  applied: "No applications yet. Swipe up in Discover or press \"Mark applied\" after you apply. Applied somewhere else? Use + Add an internship, or 📥 Import a list to bring in a whole spreadsheet.",
   saved: "Nothing saved yet. Swipe right in Discover or press ☆ to save postings for later.",
   passed: "Internships you swipe left on show up here, in case you change your mind.",
   hidden: "The only matches are from companies you've hidden. Show them again from the top of Passed.",
@@ -2534,6 +2625,8 @@ setUpOwnPostings({
   remove: removeOwnPosting,
 });
 document.getElementById("own-add-button").addEventListener("click", () => openOwnPosting());
+setUpImport({ match: matchImported, add: importRows, lastImport, undo: undoLastImport });
+document.getElementById("import-button").addEventListener("click", openImport);
 setUpJobDetails({
   createTags,
   createEditButton,

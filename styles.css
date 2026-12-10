@@ -5830,6 +5830,123 @@ body.splash-open {
   }
 }
 
+/* Import a list */
+
+.import-text {
+  font-size: 1rem;
+}
+
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.import-file-label {
+  cursor: pointer;
+}
+
+.import-file-label:has(+ :focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.import-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+  font-size: 0.9rem;
+}
+
+.import-summary {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  outline: none;
+}
+
+.import-day {
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.import-day .answer-input {
+  font-size: 1rem;
+}
+
+.import-columns-box {
+  margin-bottom: 12px;
+}
+
+.import-columns-box summary {
+  padding: 10px 0;
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.import-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-item {
+  display: flex;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.import-icon {
+  flex: 0 0 1.4em;
+  text-align: center;
+}
+
+.import-item-text {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.import-facts {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.import-skipped strong {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Stays in view, so a long list doesn't have to be scrolled to add it. */
+.import-footer {
+  position: sticky;
+  /* Down into the panel's padding, so rows don't show below it. */
+  bottom: -20px;
+  flex-wrap: nowrap;
+  margin: 0 0 -20px;
+  padding: 12px 0 20px;
+  background: var(--surface);
+}
+
+#import-add {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  white-space: normal;
+}
+
 /* Job alerts */
 
 .alerts-card {

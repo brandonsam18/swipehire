@@ -418,6 +418,7 @@
         <div class="own-row">
           <button id="own-add-button" class="button button-secondary" type="button">+ Add an internship</button>
           <button id="contacts-button" class="button button-secondary" type="button">👋 Contacts</button>
+          <button id="import-button" class="button button-secondary" type="button">📥 Import a list</button>
           <span class="own-row-hint">Found an internship on Handshake, LinkedIn, or somewhere else? Track it here too.</span>
         </div>
         <div id="pipeline" class="pipeline" role="group" aria-label="Show applications at one stage" hidden></div>
@@ -729,6 +730,45 @@
           <button id="own-delete" class="button button-secondary" type="button" hidden>Delete</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="import-dialog" class="trophy-dialog own-dialog" aria-labelledby="import-heading">
+      <div class="dialog-header">
+        <h2 id="import-heading">📥 Import a list</h2>
+        <button id="import-close" class="icon-button" type="button" aria-label="Close import">✕</button>
+      </div>
+      <div id="import-start">
+        <p class="answers-warning">Already track applications in a spreadsheet? Bring them in with their dates and stages. The file stays on your device; only the applications you add are saved.</p>
+        <div id="import-last" class="import-last" hidden>
+          <span id="import-last-text"></span>
+          <button id="import-undo" class="button button-secondary" type="button">↩️ Undo import</button>
+        </div>
+        <label class="shop-section-title" for="import-text">Copy your rows from Google Sheets or Excel and paste them here</label>
+        <textarea id="import-text" class="answer-text import-text" rows="6" autocapitalize="none" spellcheck="false" placeholder="Company, Role, Date applied, Status&#10;Acme, Data Intern, 11/3, Interview"></textarea>
+        <p id="import-error" class="own-error" role="alert"></p>
+        <div class="import-actions">
+          <button id="import-next" class="button applied-button" type="button">Check my list</button>
+          <label class="button button-secondary import-file-label" for="import-file">📎 Choose a CSV file</label>
+          <input id="import-file" class="visually-hidden" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" />
+        </div>
+      </div>
+      <div id="import-check" hidden>
+        <p id="import-summary" class="import-summary" tabindex="-1" aria-live="polite"></p>
+        <p id="import-left-out" class="answers-warning" hidden></p>
+        <label id="import-day-row" class="own-field import-day" hidden>
+          <span>Some have no date SwipeHire can read. When did you apply to those, roughly?</span>
+          <input id="import-day" class="answer-input" type="date" />
+        </label>
+        <details id="import-columns-box" class="import-columns-box">
+          <summary>Something in the wrong place? Choose your columns</summary>
+          <div id="import-columns" class="own-form"></div>
+        </details>
+        <ul id="import-list" class="import-list"></ul>
+        <div class="import-actions import-footer">
+          <button id="import-add" class="button applied-button" type="button"></button>
+          <button id="import-back" class="button button-secondary" type="button">Back</button>
+        </div>
+      </div>
     </dialog>
 
     <dialog id="contacts-dialog" class="trophy-dialog own-dialog" aria-labelledby="contacts-heading">

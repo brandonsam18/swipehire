@@ -108,8 +108,11 @@ function plainWords(text, filler) {
 /** A company's name in a form to compare: "Google", "GOOGLE", and "Google LLC" are the same. */
 export const companyKey = (name) => plainWords(name, COMPANY_FILLER).join("");
 
-// Ignores the parts of a link that only track where it was clicked.
-function linkKey(url) {
+/** A role in a form to compare: "Software Engineering Intern, Summer 2027" and "Software Engineering Internship" are the same. */
+export const titleKey = (title) => plainWords(title, TITLE_FILLER).sort().join(" ");
+
+/** A link in a form to compare, without the parts that only track where it was clicked. Null if it isn't a link. */
+export function linkKey(url) {
   try {
     const { hostname, pathname, searchParams } = new URL(url);
     for (const name of [...searchParams.keys()]) if (/^(utm_|ref$|source$|gh_src$)/.test(name)) searchParams.delete(name);

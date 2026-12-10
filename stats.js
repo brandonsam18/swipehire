@@ -37,8 +37,9 @@ function recentWeeks(now, count) {
   return weeks;
 }
 
-/** Days from applying to the first reply, or null if there's no reply yet. */
+/** Days from applying to the first reply, or null if there's no reply yet or (for imported ones) nobody knows when it came. */
 function daysToReply(application) {
+  if (application.stageDatesUnknown) return null;
   const replies = RESPONSE_STAGES.map((stage) => application.reached?.[stage])
     .filter(Boolean)
     .map((time) => new Date(time).getTime());
