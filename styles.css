@@ -455,9 +455,15 @@ h2,
 
 .filter-panel {
   display: grid;
-  /* Four or five filters: the Role filter only shows for fields that have roles. */
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
+}
+
+/* The Role filter only shows for fields that have roles. It makes seven, which fit best as four and three. */
+@media (min-width: 861px) {
+  .filter-panel:has(#role-filter:not([hidden])) {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
 
 .field {
@@ -473,7 +479,8 @@ h2,
   color: var(--muted);
 }
 
-.field select {
+.field select,
+.picker-button {
   height: 44px;
   padding: 0 36px 0 12px;
   border: 1px solid var(--border);
@@ -488,6 +495,117 @@ h2,
   letter-spacing: normal;
   color: var(--text);
   cursor: pointer;
+}
+
+.picker-button {
+  display: flex;
+  align-items: center;
+  font-family: inherit;
+  white-space: pre;
+}
+
+.picker-first {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.picker-more {
+  flex: none;
+}
+
+.picker-button.has-choice {
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+/* Filters with more than one choice: the list scrolls, and Done stays in reach. */
+
+.picker-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: min(620px, 88dvh);
+  overflow: hidden;
+}
+
+.picker-search-row input {
+  width: 100%;
+  height: 44px;
+  margin-bottom: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.picker-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.picker-group-name {
+  margin: 12px 0 2px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.picker-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.picker-choice:hover,
+.picker-choice:has(input:checked) {
+  background: var(--accent-soft);
+}
+
+.picker-choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.picker-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.picker-amount {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.picker-empty {
+  margin: 12px 0;
+  color: var(--muted);
+}
+
+.picker-count {
+  margin: 10px 0;
+  font-weight: 600;
+}
+
+.picker-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.picker-buttons .applied-button {
+  flex: 1;
 }
 
 /* Tabs and summary */

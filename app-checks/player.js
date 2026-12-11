@@ -35,6 +35,9 @@ export const POSTINGS = [
   posting("check-3", "Cobalt Code", "Backend Engineering Intern", "Software", 2),
   posting("check-4", "Dune Data", "Data Science Intern", "AI/ML/Data", 3),
 ];
+// Two are somewhere besides Chicago, and one of those is in both places.
+POSTINGS[2].locations = ["Remote in USA"];
+POSTINGS[3].locations = ["Chicago, IL", "Remote in USA"];
 // One says what it pays, and one that it doesn't.
 POSTINGS[2].pay = { per: "hour", low: 40, high: 40, quote: "Interns are paid $40.00 per hour." };
 POSTINGS[3].pay = { per: "none", quote: "This internship is unpaid." };

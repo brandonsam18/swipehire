@@ -30,6 +30,7 @@ import { renderDeck, swipeTopCard } from "./deck.js";
 import { mainField } from "./duels.js";
 import { openDuel, setUpDuels } from "./duels-view.js";
 import { isSameCompany } from "./contacts.js";
+import { ANY, choicesOf } from "./choices.js";
 import { createReferralButton, openContacts, setUpContacts } from "./contacts-view.js";
 import { DEMO_USER, SAMPLE_SOURCE } from "./demo-data.js";
 import { demo, isDemo } from "./demo-mode.js";
@@ -48,6 +49,7 @@ import { createCalendarMenu, openDetails, setUpDetails, toggleBoss } from "./det
 import { saveFile } from "./download.js";
 import { buildCsv, exportFileName, exportRows } from "./export.js";
 import { FIELDS, fieldById, fieldIdOf } from "./fields.js";
+import { createFilterPicker, setUpFilterPickers } from "./filter-picker.js";
 import { answerInvite, checkFriendsDot, friendCount, lookUpInvite, publishScores, setFriendsUser, setUpFriends, showFriends } from "./friends-view.js";
 import { playerScores } from "./friends.js";
 import {
@@ -158,14 +160,28 @@ const searchInput = document.getElementById("search-input");
 const filtersToggle = document.getElementById("filters-toggle");
 const activeFilterCount = document.getElementById("active-filter-count");
 const filterPanel = document.getElementById("filter-panel");
-const locationSelect = document.getElementById("location-select");
-const fieldSelect = document.getElementById("field-select");
-const roleSelect = document.getElementById("role-select");
 const roleFilter = document.getElementById("role-filter");
 const degreeSelect = document.getElementById("degree-select");
 const termSelect = document.getElementById("term-select");
 const paySelect = document.getElementById("pay-select");
 const yearSelect = document.getElementById("year-select");
+const fieldPicker = createFilterPicker({
+  button: document.getElementById("field-button"),
+  title: "Field",
+  anyText: "All fields",
+  changed: () => {
+    updateRoleChoices();
+    resetAndRender();
+  },
+});
+const rolePicker = createFilterPicker({ button: document.getElementById("role-button"), title: "Role", anyText: "All roles", changed: () => resetAndRender() });
+const locationPicker = createFilterPicker({
+  button: document.getElementById("location-button"),
+  title: "Location",
+  anyText: "Anywhere",
+  hasSearch: true,
+  changed: () => resetAndRender(),
+});
 const modeTabs = document.querySelectorAll(".mode-tab");
 const discoverView = document.getElementById("discover-view");
 const browseView = document.getElementById("browse-view");
@@ -294,9 +310,9 @@ function avatarColor(companyName) {
 function currentSearch() {
   return {
     query: searchInput.value.trim(),
-    field: fieldSelect.value,
-    role: roleSelect.value,
-    location: locationSelect.value,
+    field: fieldPicker.value,
+    role: rolePicker.value,
+    location: locationPicker.value,
     degree: degreeSelect.value,
     term: termSelect.value,
     pay: paySelect.value,
@@ -342,7 +358,7 @@ function appliedOpening(posting) {
 }
 
 function updateFilterCount() {
-  const activeCount = [fieldSelect, roleSelect, locationSelect, degreeSelect, termSelect, paySelect, yearSelect].filter((select) => select.value !== "all").length;
+  const activeCount = [fieldPicker, rolePicker, locationPicker, degreeSelect, termSelect, paySelect, yearSelect].filter((select) => select.value !== "all").length;
   activeFilterCount.textContent = String(activeCount);
   activeFilterCount.hidden = activeCount === 0;
 }
@@ -560,8 +576,9 @@ function ownPostings() {
 
 function clearSearchAndFilters() {
   searchInput.value = "";
-  for (const select of [fieldSelect, locationSelect, degreeSelect, termSelect, paySelect]) select.value = "all";
-  updateRoleSelect();
+  for (const select of [degreeSelect, termSelect, paySelect]) select.value = ANY;
+  for (const picker of [fieldPicker, locationPicker]) picker.setValue(ANY);
+  updateRoleChoices();
 }
 
 // Opens the right tab at a posting, clearing the search and filters if they'd hide it.
@@ -1065,9 +1082,9 @@ function openDiscover() {
 // Shows a place's internships in Discover.
 function explorePlace(place, { clearFilters }) {
   if (clearFilters) clearSearchAndFilters();
-  locationSelect.value = locationFilterFor(place);
+  locationPicker.setValue(locationFilterFor(place));
   openDiscover();
-  showToast(`🗺️ Exploring ${placeName(place)}. Set Location to Anywhere to leave.`, "info");
+  showToast(`🗺️ Exploring ${placeName(place)}. Clear Location in Filters to leave.`, "info");
 }
 
 /** Open internships like one that didn't work out: the same role if any are left, or else the same field. */
@@ -1080,9 +1097,9 @@ function similarTo(application) {
     if (all === 0) continue;
     const open = () => {
       if (fitting === 0) clearSearchAndFilters();
-      fieldSelect.value = field;
-      updateRoleSelect();
-      roleSelect.value = filters.role;
+      fieldPicker.setValue(field);
+      updateRoleChoices();
+      rolePicker.setValue(filters.role);
       closeCards();
       planDialog.close();
       openDiscover();
@@ -2013,54 +2030,38 @@ function countBy(postings, getKeys) {
   return counts;
 }
 
-function createOptionGroup(label, options) {
-  const group = document.createElement("optgroup");
-  group.label = label;
-  for (const [text, value, count] of options) {
-    group.append(new Option(`${text} (${count.toLocaleString()})`, value));
-  }
-  return group;
-}
-
-// Adds every field that has at least one posting, with posting counts.
-function fillFieldSelect(postings) {
-  const fieldCounts = countBy(postings, (posting) => [posting.fieldId]);
-  for (const field of FIELDS.filter((field) => fieldCounts.has(field.id))) {
-    fieldSelect.append(new Option(`${field.emoji} ${field.name} (${fieldCounts.get(field.id).toLocaleString()})`, field.id));
-  }
+// Every field that has at least one posting, with posting counts.
+function fillFieldChoices(postings) {
+  const counts = countBy(postings, (posting) => [posting.fieldId]);
+  const options = FIELDS.filter(({ id }) => counts.has(id)).map(({ id, emoji, name }) => ({ id, name: `${emoji} ${name}`, count: counts.get(id) }));
+  fieldPicker.setGroups([{ options }]);
 }
 
 // Specific roles only exist for some fields, so the Role filter appears once
 // such a field is picked and lists the roles in it.
-function updateRoleSelect() {
-  const postingsInField = shownPostings().filter((posting) => posting.fieldId === fieldSelect.value);
-  const roleCounts = countBy(postingsInField, (posting) => posting.roleIds);
-  const options = ROLES.filter((role) => roleCounts.has(role.id)).map(
-    (role) => new Option(`${role.name} (${roleCounts.get(role.id).toLocaleString()})`, role.id),
-  );
-  roleSelect.replaceChildren(new Option("All roles", "all"), ...options);
+function updateRoleChoices() {
+  const fields = choicesOf(fieldPicker.value);
+  const counts = countBy(shownPostings().filter((posting) => fields.includes(posting.fieldId)), (posting) => posting.roleIds);
+  const options = ROLES.filter(({ id }) => counts.has(id)).map(({ id, name }) => ({ id, name, count: counts.get(id) }));
+  rolePicker.setGroups([{ options }]);
   roleFilter.hidden = options.length === 0;
 }
 
-// Adds metro areas and states that have at least one posting, with posting counts.
-function fillLocationSelect(postings) {
+// Remote, plus the metro areas and states that have at least one posting, with posting counts.
+function fillLocationChoices(postings) {
   const remoteCount = oneCardPerRole(postings.filter((posting) => posting.isRemoteUs)).length;
-  locationSelect.querySelector('option[value="remote"]').textContent = `Remote in the US (${remoteCount})`;
-
   const metroCounts = countBy(postings, (posting) => posting.metroIds);
-  const metroOptions = METRO_AREAS.filter((metro) => metroCounts.has(metro.id)).map((metro) => [
-    metro.name,
-    `metro:${metro.id}`,
-    metroCounts.get(metro.id),
-  ]);
-
+  const metros = METRO_AREAS.filter(({ id }) => metroCounts.has(id)).map(({ id, name }) => ({ id: `metro:${id}`, name, count: metroCounts.get(id), code: id }));
   const stateCounts = countBy(postings, (posting) => posting.stateCodes);
-  const stateOptions = Object.entries(STATE_NAMES)
+  const states = Object.entries(STATE_NAMES)
     .filter(([code]) => stateCounts.has(code))
     .sort(([, nameA], [, nameB]) => nameA.localeCompare(nameB))
-    .map(([code, name]) => [name, `state:${code}`, stateCounts.get(code)]);
-
-  locationSelect.append(createOptionGroup("Metro areas", metroOptions), createOptionGroup("States", stateOptions));
+    .map(([code, name]) => ({ id: `state:${code}`, name, count: stateCounts.get(code), code }));
+  locationPicker.setGroups([
+    { options: [{ id: "remote", name: "Remote in the US", count: remoteCount }] },
+    { label: "Metro areas", options: metros },
+    { label: "States", options: states },
+  ]);
 }
 
 function showLoading() {
@@ -2114,25 +2115,20 @@ const hiddenNow = () => Object.keys(activity.hidden).sort().join();
 // The filter menus list what's in the postings, so they're rebuilt when new postings
 // arrive or companies are hidden, keeping whatever the player has selected.
 function refillFilterOptions() {
-  const selected = { term: termSelect.value, field: fieldSelect.value, role: roleSelect.value, location: locationSelect.value };
+  const selectedTerm = termSelect.value;
   const postings = shownPostings();
   hiddenInFilters = hiddenNow();
   termSelect.replaceChildren(termSelect.options[0]);
-  fieldSelect.replaceChildren(fieldSelect.options[0]);
-  for (const group of locationSelect.querySelectorAll("optgroup")) group.remove();
   const terms = new Set(postings.flatMap((posting) => posting.terms));
   fillSelect(termSelect, [...terms].filter((term) => term !== "N/A").sort());
-  fillFieldSelect(postings);
-  fillLocationSelect(postings);
+  fillFieldChoices(postings);
+  fillLocationChoices(postings);
   const payCount = oneCardPerRole(postings.filter(showsPay)).length;
   paySelect.querySelector(`option[value="${SHOWS_PAY}"]`).textContent = `Listed (${payCount.toLocaleString()})`;
-  termSelect.value = selected.term;
-  fieldSelect.value = selected.field;
-  locationSelect.value = selected.location;
-  // A choice that no longer exists falls back to "all".
-  for (const select of [termSelect, fieldSelect, locationSelect]) if (!select.value) select.value = "all";
-  updateRoleSelect();
-  if ([...roleSelect.options].some((option) => option.value === selected.role)) roleSelect.value = selected.role;
+  termSelect.value = selectedTerm;
+  // A choice that no longer exists falls back to any.
+  if (!termSelect.value) termSelect.value = ANY;
+  updateRoleChoices();
 }
 
 // Puts a set of open postings in the deck and lists.
@@ -2522,13 +2518,10 @@ function handleKeyDown(event) {
   swipeTopCard(direction);
 }
 
-for (const control of [roleSelect, locationSelect, degreeSelect, termSelect, paySelect]) {
+for (const control of [degreeSelect, termSelect, paySelect]) {
   control.addEventListener("change", resetAndRender);
 }
-fieldSelect.addEventListener("change", () => {
-  updateRoleSelect();
-  resetAndRender();
-});
+setUpFilterPickers({ count: () => oneCardPerRole(shownPostings().filter((posting) => matchesFilters(posting))).length });
 for (const tab of statusTabs) {
   tab.addEventListener("click", () => selectStatusTab(tab));
 }

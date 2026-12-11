@@ -3,15 +3,17 @@
 // scripts/build-postings.mjs), so "new" means added since the last look, however
 // long ago that was. `seenUpTo` is the newest `added` the player's device had
 // then, not the clock, so a copy of the list that's a few hours old misses nothing.
+import { ANY, choicesOf, fitsAny, spelledOut } from "./choices.js";
 import { fieldById } from "./fields.js";
 import { METRO_AREAS, STATE_NAMES } from "./locations.js";
 import { ROLES } from "./roles.js";
 
 export const MAX_ALERTS = 5;
-const ANY = "all";
 const FILTERS = ["field", "role", "location", "degree", "term", "pay"];
 /** The Pay filter's choice for internships that say how much they pay. */
 export const SHOWS_PAY = "shown";
+/** The Pay filter's choice for everything except internships that say they're unpaid. */
+export const NOT_UNPAID = "not-unpaid";
 /** A search that matches every internship. */
 export const EMPTY_SEARCH = { query: "", ...Object.fromEntries(FILTERS.map((filter) => [filter, ANY])) };
 
@@ -23,21 +25,28 @@ export function showsPay(posting) {
   return Boolean(posting.pay) && posting.pay.per !== "none";
 }
 
-/** Whether a posting fits a search: { query, field, role, location, degree, term, pay }, with "all" for any. */
+// Location values look like "remote", "metro:<id>", or "state:<code>".
+function isIn(posting, location) {
+  const [kind, value] = location.split(":");
+  if (kind === "remote") return posting.isRemoteUs;
+  return (kind === "metro" ? posting.metroIds : posting.stateCodes).has(value);
+}
+
+/**
+ * Whether a posting fits a search: { query, field, role, location, degree, term, pay },
+ * with "all" for any. Field, role, and location can have several choices (see choices.js).
+ */
 export function matchesSearch(posting, search) {
   const query = search.query.trim().toLowerCase();
   if (query && !`${posting.company_name} ${posting.title}`.toLowerCase().includes(query)) return false;
 
-  // Location values look like "all", "remote", "metro:<id>", or "state:<code>".
-  const [locationKind, locationValue] = search.location.split(":");
-  if (locationKind === "remote" && !posting.isRemoteUs) return false;
-  if (locationKind === "metro" && !posting.metroIds.has(locationValue)) return false;
-  if (locationKind === "state" && !posting.stateCodes.has(locationValue)) return false;
-
-  if (search.field !== ANY && posting.fieldId !== search.field) return false;
-  if (search.role !== ANY && !posting.roleIds.has(search.role)) return false;
+  if (!fitsAny(search.location, (location) => isIn(posting, location))) return false;
+  if (!fitsAny(search.field, (field) => posting.fieldId === field)) return false;
+  if (!fitsAny(search.role, (role) => posting.roleIds.has(role))) return false;
   if (search.term !== ANY && !posting.terms.includes(search.term)) return false;
-  if (choice(search, "pay") === SHOWS_PAY && !showsPay(posting)) return false;
+  const pay = choice(search, "pay");
+  if (pay === SHOWS_PAY && !showsPay(posting)) return false;
+  if (pay === NOT_UNPAID && posting.pay?.per === "none") return false;
   // Postings that don't list a degree aren't ruled out, so they match every degree.
   return search.degree === ANY || posting.degrees.length === 0 || posting.degrees.includes(search.degree);
 }
@@ -53,16 +62,19 @@ function locationName(location) {
   return kind === "metro" ? METRO_AREAS.find((metro) => metro.id === value)?.name ?? value : STATE_NAMES[value] ?? value;
 }
 
-/** "Data Science & Analytics · Chicagoland" */
+const roleName = (id) => ROLES.find((role) => role.id === id)?.name ?? id;
+
+/** "Data Science & Analytics · Chicagoland or Remote" */
 export function alertName(search) {
   const parts = [];
   if (search.query.trim()) parts.push(`“${search.query.trim()}”`);
-  if (search.role !== ANY) parts.push(ROLES.find((role) => role.id === search.role)?.name ?? search.role);
-  else if (search.field !== ANY) parts.push(fieldById(search.field).name);
-  if (search.location !== ANY) parts.push(locationName(search.location));
+  if (search.role !== ANY) parts.push(spelledOut(choicesOf(search.role).map(roleName)));
+  else if (search.field !== ANY) parts.push(spelledOut(choicesOf(search.field).map((id) => fieldById(id).name)));
+  if (search.location !== ANY) parts.push(spelledOut(choicesOf(search.location).map(locationName)));
   if (search.degree !== ANY) parts.push(search.degree);
   if (search.term !== ANY) parts.push(search.term);
-  if (choice(search, "pay") !== ANY) parts.push("Shows pay");
+  if (choice(search, "pay") === SHOWS_PAY) parts.push("Shows pay");
+  if (choice(search, "pay") === NOT_UNPAID) parts.push("No unpaid");
   return parts.join(" · ");
 }
 

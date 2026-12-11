@@ -14,7 +14,7 @@ const APP_FILES = [
   "friends-view.js", "invites.js", "invites-view.js", "challenges.js", "moments.js", "prep.js",
   "apply-soon.js", "offers.js", "pay.js", "seasons.js", "repeats.js", "home-screen.js",
   "home-screen-view.js", "apply-session.js", "apply-session-view.js", "goal.js", "goal-view.js", "passed.js", "hidden-companies.js", "import-list.js", "import-view.js", "delete-account.js", "delete-account-api.js", "delete-account-view.js", "offers-view.js",
-  "own-postings.js", "own-postings-view.js", "alerts.js", "alerts-view.js", "phone-layout.js",
+  "own-postings.js", "own-postings-view.js", "alerts.js", "choices.js", "filter-picker.js", "alerts-view.js", "phone-layout.js",
   "daily-plan.js", "daily-plan-view.js", "bosses.js", "bosses-view.js", "merge-progress.js",
   "sync.js", "demo-data.js", "demo-mode.js", "demo-friends.js", "feedback.js", "feedback-api.js",
   "feedback-view.js", "tips.js", "tips-view.js", "recap.js", "recap-view.js", "recap-picture.js",

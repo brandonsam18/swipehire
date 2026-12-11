@@ -306,25 +306,18 @@
         </div>
 
         <div id="filter-panel" class="filter-panel">
-          <label class="field">
-            <span>Field</span>
-            <select id="field-select">
-              <option value="all">All fields</option>
-            </select>
-          </label>
-          <label id="role-filter" class="field" hidden>
-            <span>Role</span>
-            <select id="role-select">
-              <option value="all">All roles</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Location</span>
-            <select id="location-select">
-              <option value="all">Anywhere</option>
-              <option value="remote">Remote (US)</option>
-            </select>
-          </label>
+          <div class="field">
+            <span aria-hidden="true">Field</span>
+            <button id="field-button" class="picker-button" type="button" data-label="Field" aria-haspopup="dialog">All fields</button>
+          </div>
+          <div id="role-filter" class="field" hidden>
+            <span aria-hidden="true">Role</span>
+            <button id="role-button" class="picker-button" type="button" data-label="Role" aria-haspopup="dialog">All roles</button>
+          </div>
+          <div class="field">
+            <span aria-hidden="true">Location</span>
+            <button id="location-button" class="picker-button" type="button" data-label="Location" aria-haspopup="dialog">Anywhere</button>
+          </div>
           <label class="field">
             <span>Degree</span>
             <select id="degree-select">
@@ -345,6 +338,7 @@
             <select id="pay-select">
               <option value="all">Any pay</option>
               <option value="shown">Listed</option>
+              <option value="not-unpaid">Hide unpaid</option>
             </select>
           </label>
           <label class="field">
@@ -812,6 +806,25 @@
       <p class="answers-warning">Make the message sound like you, then copy it and send it yourself. Changes here aren't saved.</p>
       <ul id="referral-list" class="answer-list"></ul>
       <button id="referral-edit" class="button button-secondary referral-edit" type="button">Edit contacts</button>
+    </dialog>
+
+    <dialog id="picker-dialog" class="trophy-dialog picker-dialog" aria-labelledby="picker-heading">
+      <div class="dialog-header">
+        <h2 id="picker-heading"></h2>
+        <button id="picker-close" class="icon-button" type="button" aria-label="Close">✕</button>
+      </div>
+      <p class="answers-warning">Pick as many as you like.</p>
+      <label id="picker-search-row" class="picker-search-row">
+        <span class="visually-hidden">Find a place</span>
+        <input id="picker-search" type="search" placeholder="Find a city or state" autocomplete="off" />
+      </label>
+      <div id="picker-list" class="picker-list"></div>
+      <p id="picker-empty" class="picker-empty" aria-live="polite" hidden></p>
+      <p id="picker-count" class="picker-count" aria-live="polite"></p>
+      <div class="picker-buttons">
+        <button id="picker-clear" class="button button-secondary" type="button">Clear</button>
+        <button id="picker-done" class="button applied-button" type="button">Done</button>
+      </div>
     </dialog>
 
     <dialog id="job-dialog" class="trophy-dialog job-dialog" aria-labelledby="job-title">

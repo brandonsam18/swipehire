@@ -109,7 +109,9 @@ test("the field filter shows only that field", async ({ player, page }) => {
   await expect(list).toHaveCount(POSTINGS.length);
   const toggle = page.locator("#filters-toggle");
   if (await toggle.isVisible()) await toggle.click();
-  await page.locator("#field-select").selectOption("business");
+  await page.locator("#field-button").click();
+  await page.getByRole("checkbox", { name: /Business/ }).check();
+  await player.press("Done");
   await expect(list).toHaveCount(1);
   await expect(list).toContainText(accounting.company_name);
 });
@@ -605,7 +607,7 @@ test("pay shows on cards and details, filters the list, and fills in an offer", 
   if (await filters.isVisible()) await filters.click();
   const pastEdge = await page.locator("#filter-panel").evaluate((panel) => {
     // The real lists have longer names than the made-up one.
-    document.getElementById("location-select").append(new Option("Washington, DC, Maryland, and Northern Virginia area (1,234)"));
+    document.getElementById("term-select").append(new Option("Washington, DC, Maryland, and Northern Virginia area (1,234)"));
     return panel.scrollWidth - panel.clientWidth;
   });
   expect(pastEdge, "pixels the filter menus run off the edge").toBeLessThanOrEqual(0);
@@ -625,4 +627,73 @@ test("pay shows on cards and details, filters the list, and fills in an offer", 
   await expect(page.getByLabel("Pay per hour ($)")).toHaveValue("40");
   await page.getByLabel("Number of weeks").fill("10");
   await expect(page.locator("#offer-total")).toContainText("$16,000");
+});
+
+test("filters take several choices, count them once, clear, and make one alert", async ({ player, page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
+  const [acorn, biscuit, cobalt, dune] = POSTINGS.map((posting) => posting.company_name);
+  // Saved when a filter could only have one choice, and before the Pay filter.
+  const oldSearch = { query: "", field: "computing", role: "all", location: "metro:chicagoland", degree: "all", term: "all" };
+  await player.start({ jobAlerts: [{ search: oldSearch, seenUpTo: 0 }] });
+  await player.openTab("Browse");
+  const jobs = page.locator("#posting-list .posting");
+  const shown = async (...companies) => {
+    await expect(jobs).toHaveCount(companies.length);
+    for (const company of companies) await expect(jobs.filter({ hasText: company })).toHaveCount(1);
+  };
+  const toggle = page.locator("#filters-toggle");
+  if (await toggle.isVisible()) await toggle.click();
+  const location = page.locator("#location-button");
+  const panel = page.locator("#picker-dialog");
+  const count = page.locator("#picker-count");
+
+  await location.click();
+  await page.getByRole("checkbox", { name: /Remote/ }).check();
+  await expect(count).toHaveText("1 picked · 2 internships");
+  await page.getByPlaceholder("Find a city or state").fill("chic");
+  await expect(page.getByRole("checkbox")).toHaveCount(1);
+  await page.getByRole("checkbox", { name: /Chicagoland/ }).check();
+  await expect(count, "the job in both places counts once").toHaveText("2 picked · 4 internships");
+  await page.getByPlaceholder("Find a city or state").fill("zzz");
+  await expect(page.locator("#picker-empty")).toContainText("Nothing matches");
+  const overflow = await panel.evaluate((element) => [element.scrollWidth - element.clientWidth, document.getElementById("picker-done").getBoundingClientRect().bottom - innerHeight]);
+  expect(Math.max(...overflow), "pixels past the edge").toBeLessThanOrEqual(0);
+  await player.press("Done");
+  await expect(location).toHaveText(/ \+1$/);
+  const plusOneHidden = await location.evaluate((button) => button.querySelector(".picker-more").getBoundingClientRect().right - button.getBoundingClientRect().right);
+  expect(plusOneHidden, "the +1 isn't cut off").toBeLessThan(0);
+  await shown(acorn, biscuit, cobalt, dune);
+
+  // Another filter narrows those down.
+  await page.locator("#field-button").click();
+  await page.getByRole("checkbox", { name: /Computing/ }).check();
+  await player.press("Done");
+  await shown(acorn, cobalt, dune);
+  await page.locator("#pay-select").selectOption("not-unpaid");
+  await shown(acorn, cobalt);
+  await player.expectNoSidewaysScroll();
+
+  await page.locator("#alert-button").click();
+  await expect(page.locator(".toast").filter({ hasText: "Alert on" })).toContainText(/Computing.* · (Chicagoland or Remote|Remote or Chicagoland) · No unpaid/);
+  await page.locator("#alerts-manage").click();
+  await expect(page.locator("#alerts-list li"), "the old alert is still there").toHaveCount(2);
+  await page.keyboard.press("Escape");
+
+  // By keyboard alone: open, untick, close. WebKit on a Mac only tabs to boxes with Option held, so focus is set here.
+  await location.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("checkbox", { name: /Chicagoland/ }).focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(location).toHaveText("Remote in the US");
+  await expect(location, "closing goes back to the button").toBeFocused();
+  await shown(cobalt);
+
+  await location.click();
+  await player.press("Clear");
+  await expect(count).toContainText("Anywhere");
+  await player.press("Done");
+  await expect(location).toHaveText("Anywhere");
+  await shown(acorn, cobalt);
 });
