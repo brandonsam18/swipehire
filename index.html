@@ -341,6 +341,13 @@
             </select>
           </label>
           <label class="field">
+            <span>Pay</span>
+            <select id="pay-select">
+              <option value="all">Any pay</option>
+              <option value="shown">Listed</option>
+            </select>
+          </label>
+          <label class="field">
             <span>🎓 Your year</span>
             <select id="year-select"></select>
           </label>
@@ -547,6 +554,7 @@
       <section id="details-offer" class="shop-section offer-section" aria-labelledby="offer-heading" hidden>
         <h3 id="offer-heading" class="shop-section-title">🎉 Your offer</h3>
         <p class="answers-warning">Fill in what you know. Only you can see this.</p>
+        <p id="offer-listed" class="answers-warning" hidden></p>
         <div id="offer-fields" class="offer-fields"></div>
         <p id="offer-total" class="offer-total" aria-live="polite"></p>
         <div id="offer-decision" class="offer-decision"></div>
@@ -816,6 +824,7 @@
       </div>
       <div id="job-tags" class="job-tags"></div>
       <p id="job-posted" class="job-posted"></p>
+      <div id="job-pay" class="job-pay"></div>
       <div id="job-contacts" class="job-contacts"></div>
       <details id="job-openings" class="job-openings" hidden>
         <summary id="job-openings-count"></summary>

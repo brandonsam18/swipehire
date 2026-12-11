@@ -463,6 +463,8 @@ h2,
 .field {
   display: flex;
   flex-direction: column;
+  /* A menu's longest choice can be wider than a phone, so it doesn't set the width. */
+  min-width: 0;
   gap: 4px;
   font-size: 0.78rem;
   font-weight: 600;
@@ -703,6 +705,12 @@ h2,
   border: 1px solid var(--accent);
   color: var(--text);
   font-weight: 600;
+}
+
+.tag-pay {
+  background: var(--success-soft);
+  color: var(--success);
+  font-weight: 700;
 }
 
 .tag-underclass {
@@ -4083,6 +4091,26 @@ html:has(.recap-dialog[open]) {
   margin: 0 0 16px;
   font-size: 0.85rem;
   color: var(--muted);
+}
+
+.job-pay {
+  margin: 0 0 16px;
+}
+
+.job-pay p {
+  margin: 0;
+}
+
+.job-pay-amount {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.job-pay-quote,
+.job-pay-missing {
+  font-size: 0.85rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 /* Descriptions keep their paragraphs and bullet lines. */

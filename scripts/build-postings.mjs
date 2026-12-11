@@ -57,7 +57,7 @@ export function splitPostings(simplify, adzuna, nowSeconds) {
 
 /**
  * Stamps postings with `added`, when they first joined the open list, for job
- * alerts. Ones already in the previous file keep its stamp (or lack of one).
+ * alerts. Ones already in the previous file keep its stamp (or lack of one), and their pay.
  */
 export function stampAdded(open, previousOpen, nowSeconds) {
   const previousById = new Map(previousOpen.map((posting) => [posting.id, posting]));
@@ -66,6 +66,8 @@ export function stampAdded(open, previousOpen, nowSeconds) {
     const isNew = !previous && nowSeconds - posting.date_posted < NEW_POSTING_DAYS * SECONDS_PER_DAY;
     const added = isNew ? nowSeconds : previous?.added;
     if (added) posting.added = added;
+    // build-pay.mjs works this out again next; until then, the last answer stands.
+    if (previous?.pay) posting.pay = previous.pay;
   }
 }
 

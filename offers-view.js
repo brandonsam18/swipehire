@@ -1,7 +1,8 @@
 // Offers on screen: the Offer section in an application's Details panel, and
 // the Compare offers panel with two offers side by side (see offers.js).
 import { copyText } from "./answers-view.js";
-import { acceptedOffer, compareOffers, currentOffers, describeTotal, offerFields, offerOf, payDifference, readNumber } from "./offers.js";
+import { acceptedOffer, compareOffers, currentOffers, describeTotal, editOffer, listedPay, offerFields, offerOf, payDifference, readNumber } from "./offers.js";
+import { payText } from "./pay.js";
 
 const SIDES = [0, 1];
 
@@ -146,7 +147,7 @@ export function renderOfferSection({ postingId, posting, application, changed })
   if (section.hidden) return;
   const save = (fieldId, value) => {
     const latest = application();
-    latest.offer = { ...latest.offer, [fieldId]: value };
+    editOffer(latest, posting, fieldId, value);
     renderTotal(offerOf(latest, posting));
     changed();
     // Each way of being paid asks for different things.
@@ -160,6 +161,10 @@ export function renderOfferSection({ postingId, posting, application, changed })
     fields.replaceChildren(...offerFields(offer).map((field) => createField(field, offer, save)));
   };
   renderFields();
+  const listed = listedPay(application(), posting);
+  const note = document.getElementById("offer-listed");
+  note.hidden = !listed;
+  if (listed) note.textContent = `💵 The listing said ${payText(listed)}. Change the pay if your offer is different.`;
   renderTotal(offerOf(application(), posting));
   renderDecision(postingId, () => renderOfferSection({ postingId, posting, application, changed }));
   const canCompare = offers.length > 1;

@@ -36,6 +36,8 @@ export function linkRepeats(postings) {
     if (!twin) continue;
     posting.ownRoleKey ??= posting.roleKey;
     posting.roleKey = twin.roleKey;
+    // It's the same job, so if only one of them says what it pays, both do.
+    if (twin.pay ?? posting.pay) twin.pay = posting.pay = twin.pay ?? posting.pay;
     found += 1;
   }
   return found;

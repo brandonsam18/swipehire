@@ -24,7 +24,7 @@ const DEMO_GOAL_WEEKS_AGO = 5;
 // Resume versions, newest first, by the first application (counting from the newest) sent with each.
 const VERSION_STARTS = [["data", 0], ["software", 4], ["general", 20]];
 
-// [company, role, field, location], newest application first, then saved ones.
+// [company, role, field, location, pay if the listing says], newest application first, then saved ones.
 const SAMPLE_JOBS = [
   ["Moonpenguin Labs", "Software Engineering Intern", "computing", "Chicago, IL"],
   ["Waffle Dynamics", "Data Analyst Intern", "computing", "Austin, TX"],
@@ -55,14 +55,14 @@ const MORE_COMPANIES = [
 ];
 const MORE_ROLES = ["Software Engineering Intern", "Data Engineering Intern", "Product Management Intern", "QA Engineering Intern"];
 const SAVED_JOBS = [
-  ["Comet Cupcake Tech", "Software Engineering Intern", "computing", "Chicago, IL"],
+  ["Comet Cupcake Tech", "Software Engineering Intern", "computing", "Chicago, IL", { per: "hour", low: 36, high: 36, quote: "Interns are paid $36 an hour." }],
   ["Dapper Duck Devices", "Embedded Software Intern", "computing", "San Diego, CA"],
   ["Lemon Lighthouse", "Business Analyst Intern", "business", "Miami, FL"],
   ["Plaid Platypus Labs", "Machine Learning Intern", "computing", "Remote in USA"],
 ];
 
 // A new one for the top of the deck, at a company where the sample player knows someone.
-const NEW_JOB = ["Snickerdoodle Software", "Software Engineering Intern", "computing", "Chicago, IL"];
+const NEW_JOB = ["Snickerdoodle Software", "Software Engineering Intern", "computing", "Chicago, IL", { per: "hour", low: 34, high: 38, quote: "Pay range: $34–$38 per hour, depending on your year." }];
 const OFFER_STARTS = ["2027-05-24", "2027-06-07"];
 const CONTACTS = [
   ["Maya Chen", "Snickerdoodle Software", "Teaching assistant in my programming class"],
@@ -74,7 +74,7 @@ function daysBefore(now, days) {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, 12);
 }
 
-function samplePosting(id, [company, title, fieldId, location], postedAt) {
+function samplePosting(id, [company, title, fieldId, location, pay], postedAt) {
   return {
     id,
     source: SAMPLE_SOURCE,
@@ -86,6 +86,7 @@ function samplePosting(id, [company, title, fieldId, location], postedAt) {
     fieldId,
     active: true,
     date_posted: postedAt.getTime() / 1000,
+    ...(pay ? { pay } : {}),
   };
 }
 

@@ -21,6 +21,19 @@ test("a search matches on words, field, role, location, degree, and term", () =>
   assert.equal(matchesSearch(posting("a", { degrees: ["PhD"] }), { ...ANYTHING, degree: "Bachelor's" }), false);
 });
 
+test("the pay filter finds jobs that say how much they pay, and alerts saved before it still work", () => {
+  const paid = posting("a", { pay: { per: "hour", low: 20, high: 20 } });
+  const search = { ...ANYTHING, pay: "shown" };
+  assert.ok(matchesSearch(paid, search));
+  assert.equal(matchesSearch(posting("b"), search), false);
+  assert.equal(matchesSearch(posting("c", { pay: { per: "none" } }), search), false, "unpaid isn't an amount");
+  assert.equal(isEmptySearch(search), false);
+  assert.equal(alertName(search), "Shows pay");
+  // ANYTHING has no pay choice, like a search saved before the filter existed.
+  assert.ok(findAlert([{ search: ANYTHING }], { ...ANYTHING, pay: "all" }));
+  assert.equal(findAlert([{ search: ANYTHING }], search), undefined);
+});
+
 test("new means added since the last look, and looking resets it until more arrive", () => {
   const before = [posting("old"), posting("seen", { added: 100 })];
   const alert = { search: CHICAGO_DATA, seenUpTo: newestAdded(before) };

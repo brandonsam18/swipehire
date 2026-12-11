@@ -30,6 +30,11 @@ jobs:
           node-version: 22
       - name: Build trimmed posting files
         run: node scripts/build-postings.mjs
+      - name: Note what each job pays
+        run: node scripts/build-pay.mjs
+        # Job boards being down shouldn't hold back new postings.
+        continue-on-error: true
+        timeout-minutes: 10
       - name: Note the skills each job asks for
         run: node scripts/build-skills.mjs
         # Job boards being down shouldn't hold back new postings.

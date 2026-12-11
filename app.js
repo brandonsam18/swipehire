@@ -12,7 +12,7 @@ import {
   useGuest,
 } from "./activity.js";
 import { openAlerts, renderAlerts, setUpAlerts } from "./alerts-view.js";
-import { EMPTY_SEARCH, MAX_ALERTS, afterLooking, alertName, findAlert, isEmptySearch, matchesSearch, newForAlert, newestAdded } from "./alerts.js";
+import { EMPTY_SEARCH, MAX_ALERTS, SHOWS_PAY, afterLooking, alertName, findAlert, isEmptySearch, matchesSearch, newForAlert, newestAdded, showsPay } from "./alerts.js";
 import { copyText, openAnswers, refreshAnswers, setUpAnswers } from "./answers-view.js";
 import { fillIn, followUpAnswer } from "./answers.js";
 import { eventType, formatEventTime, hasDetails, upcomingEvents } from "./application-details.js";
@@ -75,6 +75,7 @@ import { inSeason, pastCount, seasonApplications, seasonStart, withNewSeason, wi
 import { setUpOffers } from "./offers-view.js";
 import { openOwnPosting, setUpOwnPostings } from "./own-postings-view.js";
 import { OWN_SOURCE, ownPosting, similarPostings } from "./own-postings.js";
+import { payText } from "./pay.js";
 import { cachePostings, readCachedPostings } from "./postings-cache.js";
 import { backToDeckOnPhone, setUpPhoneLayout } from "./phone-layout.js";
 import { prepKind, prepProgress } from "./prep.js";
@@ -163,6 +164,7 @@ const roleSelect = document.getElementById("role-select");
 const roleFilter = document.getElementById("role-filter");
 const degreeSelect = document.getElementById("degree-select");
 const termSelect = document.getElementById("term-select");
+const paySelect = document.getElementById("pay-select");
 const yearSelect = document.getElementById("year-select");
 const modeTabs = document.querySelectorAll(".mode-tab");
 const discoverView = document.getElementById("discover-view");
@@ -297,6 +299,7 @@ function currentSearch() {
     location: locationSelect.value,
     degree: degreeSelect.value,
     term: termSelect.value,
+    pay: paySelect.value,
   };
 }
 
@@ -339,7 +342,7 @@ function appliedOpening(posting) {
 }
 
 function updateFilterCount() {
-  const activeCount = [fieldSelect, roleSelect, locationSelect, degreeSelect, termSelect, yearSelect].filter((select) => select.value !== "all").length;
+  const activeCount = [fieldSelect, roleSelect, locationSelect, degreeSelect, termSelect, paySelect, yearSelect].filter((select) => select.value !== "all").length;
   activeFilterCount.textContent = String(activeCount);
   activeFilterCount.hidden = activeCount === 0;
 }
@@ -392,6 +395,7 @@ function createTags(posting) {
   const tags = createElement("div", "tags");
   const matchTag = createMatchTag(posting);
   if (matchTag) tags.append(matchTag);
+  if (posting.pay) tags.append(createTag(showsPay(posting) ? `💵 ${payText(posting.pay)}` : payText(posting.pay), showsPay(posting) ? "tag-pay" : "tag-requirement"));
   const field = fieldById(posting.fieldId);
   tags.append(createTag(`${field.emoji} ${field.name}`, "tag-field"));
   // A saved or applied posting shows its own city; a card for a whole role shows them all.
@@ -465,6 +469,8 @@ function postingFacts(posting) {
     fieldId: posting.fieldId,
     // Keeps the role's other cities out of the deck after this posting closes.
     roleKey: posting.roleKey,
+    // Kept to fill in an offer's pay, even after the posting is gone.
+    ...(posting.pay ? { pay: { per: posting.pay.per, low: posting.pay.low, high: posting.pay.high } } : {}),
     ...(match ? { match: match.score } : {}),
   };
 }
@@ -554,7 +560,7 @@ function ownPostings() {
 
 function clearSearchAndFilters() {
   searchInput.value = "";
-  for (const select of [fieldSelect, locationSelect, degreeSelect, termSelect]) select.value = "all";
+  for (const select of [fieldSelect, locationSelect, degreeSelect, termSelect, paySelect]) select.value = "all";
   updateRoleSelect();
 }
 
@@ -2118,6 +2124,8 @@ function refillFilterOptions() {
   fillSelect(termSelect, [...terms].filter((term) => term !== "N/A").sort());
   fillFieldSelect(postings);
   fillLocationSelect(postings);
+  const payCount = oneCardPerRole(postings.filter(showsPay)).length;
+  paySelect.querySelector(`option[value="${SHOWS_PAY}"]`).textContent = `Listed (${payCount.toLocaleString()})`;
   termSelect.value = selected.term;
   fieldSelect.value = selected.field;
   locationSelect.value = selected.location;
@@ -2514,7 +2522,7 @@ function handleKeyDown(event) {
   swipeTopCard(direction);
 }
 
-for (const control of [roleSelect, locationSelect, degreeSelect, termSelect]) {
+for (const control of [roleSelect, locationSelect, degreeSelect, termSelect, paySelect]) {
   control.addEventListener("change", resetAndRender);
 }
 fieldSelect.addEventListener("change", () => {

@@ -2,6 +2,7 @@
 // description when one is available (a short Adzuna preview, or the full text
 // from a Greenhouse, Lever, or Ashby job board), with Apply, Save, and Answers.
 import { descriptionFromResponse, descriptionShard, liveDescriptionSource, shardFileName } from "./job-details.js";
+import { payText, readPay } from "./pay.js";
 
 const DESCRIPTIONS_URL = "https://raw.githubusercontent.com/brandonsam18/swipehire/main/data/descriptions";
 const REQUEST_TIMEOUT_MS = 8000;
@@ -63,9 +64,26 @@ async function loadDescription(posting) {
   return result;
 }
 
+// What it pays, in the employer's own words, so a wrong reading is easy to spot.
+function renderPay(posting, pay) {
+  const box = document.getElementById("job-pay");
+  // An internship the player added has no listing to read.
+  box.hidden = posting.source === "own";
+  if (!pay) {
+    box.replaceChildren(createElement("p", "job-pay-missing", "💵 Pay not listed"));
+    return;
+  }
+  const lines = [createElement("p", "job-pay-amount", `💵 ${payText(pay)}`)];
+  // The title is already at the top of the panel.
+  if (pay.quote && pay.quote !== posting.title) lines.push(createElement("p", "job-pay-quote", `The listing says: “${pay.quote}”`));
+  box.replaceChildren(...lines);
+}
+
 function showDescription(posting, { text, source }) {
   descriptionBox.textContent = text;
   descriptionBox.hidden = !text;
+  // A posting too new to have been read ahead of time.
+  if (text && !posting.pay) renderPay(posting, readPay(posting.title, text));
   if (!text) {
     const notes = {
       none: posting.source === "own" ? "You added this internship, so there's no description here." : `${posting.company_name}'s job site doesn't share descriptions with other apps. Tap Apply to read it there.`,
@@ -174,6 +192,7 @@ export function openJobDetails(posting) {
   // "Posted today" / "Posted yesterday", but dates keep their capital: "Posted Apr 13".
   const age = helpers.formatPostedAge(posting);
   document.getElementById("job-posted").textContent = `${posting.source === "own" ? "Added" : "Posted"} ${/^(Today|Yesterday)$/.test(age) ? age.toLowerCase() : age}`;
+  renderPay(posting, posting.pay);
   renderJobContacts(posting);
   renderOpenings(posting);
   renderActions(posting);

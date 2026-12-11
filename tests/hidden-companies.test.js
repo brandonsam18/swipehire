@@ -4,9 +4,11 @@ import { hiddenCompanyNames, hiddenKey, hiddenMessage, hideCompany, isHiddenComp
 import { mergeProgress } from "../merge-progress.js";
 
 const posting = (id, company_name) => ({ id, company_name });
+// One fixed time, so the same company hidden on two devices is the same entry.
+const HIDDEN_AT = new Date("2026-12-10T12:00:00Z");
 const hiding = (...companies) => {
   const hidden = {};
-  for (const company of companies) hideCompany(hidden, company);
+  for (const company of companies) hideCompany(hidden, company, HIDDEN_AT);
   return hidden;
 };
 

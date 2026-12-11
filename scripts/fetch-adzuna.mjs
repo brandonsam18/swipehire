@@ -89,6 +89,15 @@ async function readPreviousDescriptions() {
   return descriptions;
 }
 
+/**
+ * The pay an employer gave Adzuna, as [least, most], or null. Adzuna fills in its own
+ * guess when there's none, marked "1"; those are never kept.
+ */
+export function advertisedSalary(job) {
+  if (String(job.salary_is_predicted) !== "0" || !(job.salary_min > 0)) return null;
+  return [job.salary_min, Math.max(job.salary_min, job.salary_max ?? 0)];
+}
+
 /** One Adzuna job as a SwipeHire posting, or null if it isn't an internship. */
 export function postingFromAdzunaJob(job, nowSeconds) {
   const title = plainText(job.title ?? "");
@@ -100,6 +109,8 @@ export function postingFromAdzunaJob(job, nowSeconds) {
   if (/\bremote\b/i.test(title)) locations.push("Remote in USA");
   const term = title.match(TERM_IN_TITLE);
   const posted = Math.floor(Date.parse(job.created) / 1000);
+  // Only kept in this file for now: it doesn't say whether the pay is hourly or yearly.
+  const salary = advertisedSalary(job);
   return {
     id: `adzuna-${job.id}`,
     source: "adzuna",
@@ -112,6 +123,7 @@ export function postingFromAdzunaJob(job, nowSeconds) {
     date_posted: Number.isFinite(posted) ? posted : nowSeconds,
     date_updated: nowSeconds,
     active: true,
+    ...(salary ? { salary } : {}),
   };
 }
 

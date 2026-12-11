@@ -51,10 +51,35 @@ export function readNumber(text, max) {
   return number <= max ? number : null;
 }
 
-/** An application's offer, with the usual 40 hours and the posting's location (if it has just one) until the player changes them. */
+/** What the listing said an application pays (see pay.js), or null. */
+export function listedPay(application, posting) {
+  const pay = application?.pay ?? posting?.pay;
+  return pay && pay.per !== "none" ? pay : null;
+}
+
+/** Changes one field of an offer. What it's counted on from the listing is kept too, in case the listing goes away. */
+export function editOffer(application, posting, fieldId, value) {
+  const { paid } = offerOf(application, posting);
+  application.offer = { paid, ...application.offer, [fieldId]: value };
+  const listed = listedPay(application, posting);
+  if (listed) application.pay = { per: listed.per, low: listed.low, high: listed.high };
+}
+
+// The listed pay as offer fields. A range only says how it's paid, since the offer
+// could be anywhere in it, and weekly or yearly pay has no field of its own.
+function fromListing(pay) {
+  const kind = PAY_KINDS.find(({ id }) => id === pay?.per);
+  if (!kind) return {};
+  return { paid: kind.id, ...(pay.low === pay.high ? { [kind.rate]: String(pay.low) } : {}) };
+}
+
+/** An application's offer, with the listed pay, the usual 40 hours, and the posting's location (if it has just one) until the player changes them. */
 export function offerOf(application, posting) {
   const location = posting?.locations?.length === 1 ? posting.locations[0] : "";
-  return { paid: PAY_KINDS[0].id, hours: DEFAULT_HOURS, location, ...application.offer };
+  const typed = application.offer ?? {};
+  // Offers typed before there was a choice are hourly, whatever the listing says.
+  const listed = typed.pay && !typed.paid ? {} : fromListing(listedPay(application, posting));
+  return { paid: PAY_KINDS[0].id, hours: DEFAULT_HOURS, location, ...listed, ...typed };
 }
 
 /** Whether the player typed anything about an offer, or accepted it. */

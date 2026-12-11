@@ -583,3 +583,46 @@ test("a passed internship can be found in Browse → Passed, brought back, or sa
   await player.openTab("Discover");
   await expect(player.deckCard, "the one brought back is in the deck again").toBeVisible();
 });
+
+test("pay shows on cards and details, filters the list, and fills in an offer", async ({ player, page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
+  await player.start();
+  await player.openTab("Browse");
+  const item = (posting) => page.locator("#posting-list > *").filter({ hasText: posting.company_name });
+  const [acorn, , cobalt, dune] = POSTINGS;
+  await expect(item(cobalt).locator(".tag-pay")).toHaveText("💵 $40/hr");
+  await expect(item(dune)).toContainText("Unpaid");
+  await expect(item(acorn).locator(".tag-pay")).toHaveCount(0);
+
+  await page.getByRole("button", { name: `Job details for ${acorn.title} at ${acorn.company_name}` }).first().click();
+  await expect(page.locator("#job-pay")).toHaveText("💵 Pay not listed");
+  await page.getByRole("button", { name: "Close job details" }).click();
+  await page.getByRole("button", { name: `Job details for ${cobalt.title} at ${cobalt.company_name}` }).first().click();
+  await expect(page.locator("#job-pay")).toContainText("The listing says: “Interns are paid $40.00 per hour.”");
+  await page.getByRole("button", { name: "Close job details" }).click();
+
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  if (await filters.isVisible()) await filters.click();
+  const pastEdge = await page.locator("#filter-panel").evaluate((panel) => {
+    // The real lists have longer names than the made-up one.
+    document.getElementById("location-select").append(new Option("Washington, DC, Maryland, and Northern Virginia area (1,234)"));
+    return panel.scrollWidth - panel.clientWidth;
+  });
+  expect(pastEdge, "pixels the filter menus run off the edge").toBeLessThanOrEqual(0);
+  await page.locator("#pay-select").selectOption({ label: "Listed (1)" });
+  await expect(page.locator("#summary")).toHaveText("1 internship");
+  await expect(item(cobalt)).toBeVisible();
+  await player.expectNoSidewaysScroll();
+  await player.openTab("Discover");
+  await expect(page.locator(".deck-card .tag-pay").first()).toHaveText("💵 $40/hr");
+  await page.getByRole("button", { name: "Mark applied" }).click();
+
+  await player.openTab("Browse");
+  await page.getByRole("tab", { name: /Applied/ }).click();
+  await item(cobalt).locator(".stage-select").selectOption("offer");
+  await item(cobalt).locator(".details-button").click();
+  await expect(page.locator("#offer-listed")).toContainText("The listing said $40/hr");
+  await expect(page.getByLabel("Pay per hour ($)")).toHaveValue("40");
+  await page.getByLabel("Number of weeks").fill("10");
+  await expect(page.locator("#offer-total")).toContainText("$16,000");
+});

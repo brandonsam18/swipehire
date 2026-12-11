@@ -23,19 +23,14 @@ export function skillsIn(description) {
 }
 
 /**
- * The skills of every open posting that can be read, plus recently closed ones read before.
- * @param previous the last file, or null
- * @param fetchJson loads a URL; a failure leaves its postings for the next run
+ * Reads postings' descriptions from their job boards, running `use(posting, description)` for each one found.
+ * @returns how many pages couldn't be read
  */
-export async function buildSkills({ open, closed, previous, fetchJson }) {
-  const known = previous?.list === LIST_KEY ? previous.skills : {};
-  const skills = {};
-  for (const { id } of [...open, ...closed]) if (known[id]) skills[id] = known[id];
-
+export async function readDescriptions(postings, fetchJson, use) {
   // An Ashby company's jobs all come from one address, so each address is loaded once.
   const byUrl = new Map();
-  for (const posting of open) {
-    const source = skills[posting.id] ? null : liveDescriptionSource(posting.url);
+  for (const posting of postings) {
+    const source = liveDescriptionSource(posting.url);
     if (source) byUrl.set(source.url, [...(byUrl.get(source.url) ?? []), { posting, source }]);
   }
   const waiting = [...byUrl];
@@ -47,7 +42,7 @@ export async function buildSkills({ open, closed, previous, fetchJson }) {
         const body = await fetchJson(url);
         for (const { posting, source } of entries) {
           const description = descriptionFromResponse(source, body);
-          if (description) skills[posting.id] = skillsIn(description);
+          if (description) use(posting, description);
         }
       } catch {
         failed += 1;
@@ -55,14 +50,30 @@ export async function buildSkills({ open, closed, previous, fetchJson }) {
     }
   };
   await Promise.all(Array.from({ length: REQUESTS_AT_ONCE }, readNext));
+  return failed;
+}
+
+/**
+ * The skills of every open posting that can be read, plus recently closed ones read before.
+ * @param previous the last file, or null
+ * @param fetchJson loads a URL; a failure leaves its postings for the next run
+ */
+export async function buildSkills({ open, closed, previous, fetchJson }) {
+  const known = previous?.list === LIST_KEY ? previous.skills : {};
+  const skills = {};
+  for (const { id } of [...open, ...closed]) if (known[id]) skills[id] = known[id];
+  const unread = open.filter((posting) => !skills[posting.id]);
+  const failed = await readDescriptions(unread, fetchJson, (posting, description) => {
+    skills[posting.id] = skillsIn(description);
+  });
   return { file: { list: LIST_KEY, skills }, failed };
 }
 
-async function readJson(path) {
+export async function readJson(path) {
   return JSON.parse(await readFile(path, "utf8"));
 }
 
-async function fetchJson(url) {
+export async function fetchJson(url) {
   const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
